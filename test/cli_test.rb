@@ -61,6 +61,26 @@ class CLITest < Minitest::Test
     refute_includes output, "message_thread_id"
   end
 
+  def test_paper_opening_renders_deterministically_without_identifiers_for_delivery
+    payload = {
+      "schema_version" => "trading-lab.lead-opening.v1",
+      "venue" => "OKX", "trader_code" => "CEB867A1A00B6682", "instrument" => "BTC-USDT-SWAP", "side" => "long",
+      "exchange_opened_at" => "2026-11-28T11:59:40.000000Z", "observed_at" => "2026-11-28T12:00:00.000000Z",
+      "detection_lag_seconds" => "20.000"
+    }
+    source = request(artifact_kind: "trading.lead-opening", payload: payload)
+    status, output, errors = run_cli(JSON.generate(source))
+    assert_equal 0, status
+    assert_empty errors
+    assert_includes JSON.parse(output).fetch("chunks").first.fetch("text"), "OKX · BTC-USDT-SWAP · LONG"
+    assert_equal output, run_cli(JSON.generate(source))[1]
+    refute_includes output, "owner_ref"
+
+    payload["detection_lag_seconds"] = "40.000"
+    status, output, errors = run_cli(JSON.generate(source))
+    assert_equal [1, "", "InvalidArtifact"], [status, output, JSON.parse(errors).fetch("error")]
+  end
+
   def test_worker_chunking_is_lossless_and_positioned
     source = request(payload: digest_payload(subject: "x" * 300), chunk_max_chars: 64)
     status, output, = run_cli(JSON.generate(source))
