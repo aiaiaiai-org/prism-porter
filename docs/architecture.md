@@ -42,6 +42,7 @@ Chunking is lossless. Concatenating chunk text in `position` order reconstructs 
 - `mail.digest` accepts `prism-mail.digest.v1` and the current Hub aggregate `prism-hub.mail-digests.v1`.
 - `mail.invitation` accepts `prism-mail.invitation.v1` and omits optional fields that are absent from the artifact.
 - `signal.alert` accepts `prism-hub.signal-alert.v1` and renders it in Ukrainian (see below).
+- `trading.lead-opening` accepts `trading-lab.lead-opening.v1` and renders a paper observation of an OKX lead opening. The card contains observation facts and carries no order instructions. The owner reference stays in Market.
 - `signal.board` and `signal.status` accept `prism-hub.signal-board.v1` and `prism-hub.signal-status.v1`: one person's live board of an attack and the status line above it (see below).
 
 ## Transactional identity email (ephemeral API)
