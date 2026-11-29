@@ -76,6 +76,9 @@ class CLITest < Minitest::Test
     assert_equal output, run_cli(JSON.generate(source))[1]
     refute_includes output, "owner_ref"
 
+    status, output, errors = run_cli(JSON.generate(request(artifact_kind: "trading.lead-opening", payload: payload.merge("owner_ref" => "private"))))
+    assert_equal [1, "", "InvalidArtifact"], [status, output, JSON.parse(errors).fetch("error")]
+
     payload["detection_lag_seconds"] = "40.000"
     status, output, errors = run_cli(JSON.generate(source))
     assert_equal [1, "", "InvalidArtifact"], [status, output, JSON.parse(errors).fetch("error")]
