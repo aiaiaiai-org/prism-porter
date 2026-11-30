@@ -1,8 +1,6 @@
 # © 2026 aiaiaiai · aiaiaiai.org
 # SPDX-License-Identifier: Apache-2.0
 
-require "bigdecimal"
-
 module PrismPorter
   module Rendering
     # The plain-text forms the lead cards share: a number, a time, a stake and the trader's record.
@@ -24,13 +22,13 @@ module PrismPorter
 
       module_function
 
-      # 20.0 -> "20", 0.5 -> "0.5"
+      # A decimal the reader has accepted, without trailing zeros: 20.0 -> "20", 0.5000 -> "0.5"
       def plain(value)
-        BigDecimal(value).to_s("F").sub(/\.0\z/, "")
+        value.sub(/(\.\d*?)0+\z/, '\1').delete_suffix(".")
       end
 
       def percent(value, digits: 2, signed: true)
-        number = (BigDecimal(value) * 100).round(digits)
+        number = (Rational(value) * 100).round(digits)
         text = format("%.#{digits}f", number)
         signed && number.positive? ? "+#{text}" : text
       end

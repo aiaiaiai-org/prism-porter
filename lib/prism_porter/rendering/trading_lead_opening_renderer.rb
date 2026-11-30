@@ -84,10 +84,10 @@ module PrismPorter
       def slippage(bps)
         return "(котирування OKX на момент сигналу)" if bps.nil?
 
-        value = BigDecimal(bps)
+        value = Rational(bps)
         return "(як у трейдера)" if value.zero?
 
-        "(на #{T.plain(value.abs.to_s('F'))} bps #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
+        "(на #{T.plain(bps.delete_prefix('-'))} bps #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
       end
     end
   end

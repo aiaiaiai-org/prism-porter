@@ -1,7 +1,6 @@
 # © 2026 aiaiaiai · aiaiaiai.org
 # SPDX-License-Identifier: Apache-2.0
 
-require "bigdecimal"
 require "time"
 
 module PrismPorter

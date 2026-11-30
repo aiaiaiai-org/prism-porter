@@ -31,7 +31,7 @@ module PrismPorter
       end
 
       def loss?(ratio)
-        R.match(ratio, R::SIGNED) && BigDecimal(ratio).negative?
+        R.match(ratio, R::SIGNED) && Rational(ratio).negative?
       end
 
       def lines(payload)
