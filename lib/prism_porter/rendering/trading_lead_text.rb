@@ -24,7 +24,10 @@ module PrismPorter
 
       # A decimal the reader has accepted, without trailing zeros: 20.0 -> "20", 0.5000 -> "0.5"
       def plain(value)
-        value.sub(/(\.\d*?)0+\z/, '\1').delete_suffix(".")
+        return value unless value.include?(".")
+
+        value = value[0...-1] while value.end_with?("0")
+        value.delete_suffix(".")
       end
 
       def percent(value, digits: 2, signed: true)
