@@ -1,0 +1,206 @@
+# © 2026 aiaiaiai · aiaiaiai.org
+# SPDX-License-Identifier: Apache-2.0
+
+require "test_helper"
+require "stringio"
+
+# The three Trading Lab lead cards through the worker, the way Hub calls it.
+class TradingLeadRenderersTest < Minitest::Test
+  TRADER = "CEB867A1A00B6682".freeze
+  RECORD = {
+    "verdict" => "rarely_misses", "trades_measured" => 34, "min_trades" => 20, "hit_rate" => "0.7353",
+    "hit_rate_lower_bound" => "0.5801", "average_return" => "0.008"
+  }.freeze
+  STAKE = { "leverage" => "10.0", "margin" => "20.0", "size" => "2.0", "open_price" => "100.0" }.freeze
+
+  def opening_v2(**overrides)
+    {
+      "schema_version" => "trading-lab.lead-opening.v2", "venue" => "OKX", "trader_code" => TRADER,
+      "instrument" => "BTC-USDT-SWAP", "side" => "long", "exchange_opened_at" => "2026-11-30T12:00:20.000000Z",
+      "observed_at" => "2026-11-30T12:00:30.000000Z", "detection_lag_seconds" => "10.000",
+      "stake" => STAKE,
+      "quote" => { "status" => "fresh", "last" => "101.0", "bid" => "101.0", "ask" => "102.0", "entry_price" => "102.0",
+                   "entry_slippage_bps" => "200.0", "exchange_updated_at" => "2026-11-30T12:00:29.000000Z",
+                   "fetched_at" => "2026-11-30T12:00:30.000000Z" },
+      "trader_record" => RECORD
+    }.merge(overrides)
+  end
+
+  def close_v1(**overrides)
+    {
+      "schema_version" => "trading-lab.lead-close.v1", "venue" => "OKX", "trader_code" => TRADER,
+      "instrument" => "BTC-USDT-SWAP", "side" => "long", "stake" => STAKE, "close_price" => "112.0",
+      "exchange_opened_at" => "2026-11-30T12:00:20.000Z", "exchange_closed_at" => "2026-11-30T12:01:25.000Z",
+      "observed_at" => "2026-11-30T12:01:30.000000Z", "held_seconds" => "65", "trader_return" => "0.12",
+      "trader_return_levered" => "1.2", "follower_return" => "0.175471", "follower_unmeasured_reason" => nil,
+      "trader_record" => RECORD
+    }.merge(overrides)
+  end
+
+  def streak_v1(**overrides)
+    {
+      "schema_version" => "trading-lab.lead-loss-streak.v1", "venue" => "OKX", "trader_code" => TRADER, "losses" => 3,
+      "last_closed_at" => "2026-11-30T12:01:25.000Z", "pnl_ratios" => %w[-0.2 -0.1 -0.3],
+      "observed_at" => "2026-11-30T12:01:30.000000Z", "trader_record" => RECORD
+    }.merge(overrides)
+  end
+
+  def render(kind, payload)
+    request = {
+      "schema_version" => "prism-porter.request.v1",
+      "artifact" => { "artifact_kind" => kind, "artifact_id" => "artifact-1", "payload" => payload },
+      "routes" => [{ "artifact_kind" => kind,
+                     "logical_context" => { "workspace" => "preview", "channel" => "market.trader-watch" } }]
+    }
+    output = StringIO.new
+    errors = StringIO.new
+    status = PrismPorter::CLI.run(input: StringIO.new(JSON.generate(request)), output: output, errors: errors)
+    [status, if status.zero?
+               JSON.parse(output.string).fetch("chunks").map do |chunk|
+                 chunk.fetch("text")
+               end.join
+             end, errors.string]
+  end
+
+  def assert_invalid(kind, payload)
+    status, text, errors = render(kind, payload)
+    assert_equal [1, nil, "InvalidArtifact"], [status, text, JSON.parse(errors).fetch("error")]
+  end
+
+  def test_opening_v2_shows_the_stake_the_entry_a_follower_could_have_had_and_the_traders_record
+    status, text, = render("trading.lead-opening", opening_v2)
+    assert_equal 0, status
+    assert_equal <<~TEXT.chomp, text
+      Trading Lab · Паперове спостереження
+      OKX · BTC-USDT-SWAP · LONG
+      Трейдер #{TRADER}
+      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2 · вхід 100
+      Відкрито 2026-11-30 12:00:20 UTC
+      Trading Lab зафіксував відкриття через 10 с
+      Ціна входу для вас: 102 (на 200 bps гірше, ніж у трейдера)
+      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угод · середній +0.80% на угоду
+      Лише інформація, не порада. Рішення за вами.
+    TEXT
+    assert_equal text, render("trading.lead-opening", opening_v2)[1]
+  end
+
+  def test_opening_v2_says_so_when_the_quote_is_not_there_and_keeps_hidden_stake_parts_out
+    quote = { "status" => "missing", "last" => nil, "bid" => nil, "ask" => nil, "entry_price" => nil,
+              "entry_slippage_bps" => nil, "exchange_updated_at" => nil, "fetched_at" => nil }
+    stake = { "leverage" => "5.0", "margin" => nil, "size" => nil, "open_price" => nil }
+    text = render("trading.lead-opening",
+                  opening_v2("quote" => quote, "stake" => stake,
+                             "trader_record" => RECORD.merge("verdict" => "insufficient_data")))[1]
+    assert_includes text, "Ставка трейдера: плече 5×"
+    assert_includes text, "Ціна входу для вас: котирування OKX на момент сигналу недоступне"
+    assert_includes text, "⏳ Трейдер: мало даних · 34 з 20 угод"
+    hidden = opening_v2("stake" => { "leverage" => nil, "margin" => nil, "size" => nil, "open_price" => nil })
+    assert_includes render("trading.lead-opening", hidden)[1], "Ставка трейдера: OKX її не показує"
+  end
+
+  def test_slippage_reads_better_worse_or_equal
+    [["-35.5", "на 35.5 bps краще"], ["0.0", "(як у трейдера)"], ["12.25", "на 12.25 bps гірше"]].each do |bps, words|
+      quote = opening_v2.fetch("quote").merge("entry_slippage_bps" => bps)
+      assert_includes render("trading.lead-opening", opening_v2("quote" => quote))[1], words
+    end
+  end
+
+  def test_the_original_v1_opening_still_renders_and_v2_fields_cannot_ride_on_v1
+    v1 = opening_v2("schema_version" => "trading-lab.lead-opening.v1").slice(*PrismPorter::Rendering::TradingLeadOpeningRenderer::KEYS)
+    status, text, = render("trading.lead-opening", v1)
+    assert_equal 0, status
+    refute_includes text, "Ставка трейдера"
+    assert_invalid("trading.lead-opening", opening_v2("schema_version" => "trading-lab.lead-opening.v1"))
+  end
+
+  def test_opening_v2_fails_closed
+    assert_invalid("trading.lead-opening", opening_v2("owner_ref" => "private"))
+    assert_invalid("trading.lead-opening", opening_v2("detection_lag_seconds" => "40.000"))
+    assert_invalid("trading.lead-opening", opening_v2("stake" => { "leverage" => "10.0" }))
+    assert_invalid("trading.lead-opening",
+                   opening_v2("stake" => { "leverage" => "x", "margin" => nil, "size" => nil, "open_price" => nil }))
+    assert_invalid("trading.lead-opening", opening_v2("trader_record" => RECORD.merge("verdict" => "buy_now")))
+    assert_invalid("trading.lead-opening", opening_v2("trader_record" => RECORD.merge("extra" => 1)))
+    %w[status entry_price].each do |key|
+      assert_invalid("trading.lead-opening", opening_v2("quote" => opening_v2.fetch("quote").merge(key => "bogus")))
+    end
+    stale = opening_v2.fetch("quote").merge("status" => "stale")
+    assert_invalid("trading.lead-opening", opening_v2("quote" => stale))
+    assert_invalid("trading.lead-opening",
+                   opening_v2("quote" => opening_v2.fetch("quote").merge("fetched_at" => "yesterday")))
+  end
+
+  def test_close_shows_both_results_and_how_long_the_trade_lasted
+    status, text, = render("trading.lead-close", close_v1)
+    assert_equal 0, status
+    assert_equal <<~TEXT.chomp, text
+      Trading Lab · Паперове спостереження
+      OKX · BTC-USDT-SWAP · LONG · ЗАКРИТО
+      Трейдер #{TRADER}
+      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2
+      Вхід 100 → вихід 112
+      Результат трейдера: +12.00% до ціни · ≈ +120.00% на маржу при плечі 10×
+      Для підписника за котируваннями OKX: +17.55% до ціни після комісій
+      Утримання 1 хв 5 с · закрито 2026-11-30 12:01:25 UTC
+      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угод · середній +0.80% на угоду
+      Лише інформація, не порада. Рішення за вами.
+    TEXT
+  end
+
+  def test_close_names_why_the_follower_has_no_result_and_a_loss_keeps_its_sign
+    unmeasured = close_v1("follower_return" => nil, "follower_unmeasured_reason" => "not_seen_opening",
+                          "trader_return" => "-0.05", "trader_return_levered" => "-0.5", "held_seconds" => nil,
+                          "exchange_opened_at" => nil, "close_price" => "95.0")
+    text = render("trading.lead-close", unmeasured)[1]
+    assert_includes text, "Для підписника: не оцінено · позиція вже була відкрита, коли Trading Lab почав стежити"
+    assert_includes text, "Результат трейдера: -5.00% до ціни · ≈ -50.00% на маржу при плечі 10×"
+    assert_includes text, "Закрито 2026-11-30 12:01:25 UTC"
+    refute_includes text, "Утримання"
+  end
+
+  def test_close_fails_closed
+    assert_invalid("trading.lead-close", close_v1("follower_return" => nil))
+    assert_invalid("trading.lead-close", close_v1("follower_unmeasured_reason" => "no_entry_quote"))
+    assert_invalid("trading.lead-close",
+                   close_v1("follower_return" => nil, "follower_unmeasured_reason" => "cosmic_rays"))
+    assert_invalid("trading.lead-close", close_v1("held_seconds" => "600"))
+    assert_invalid("trading.lead-close", close_v1("exchange_closed_at" => "soon"))
+    assert_invalid("trading.lead-close", close_v1("close_price" => "-3"))
+    assert_invalid("trading.lead-close", close_v1("owner_ref" => "private"))
+    assert_invalid("trading.lead-close", close_v1("schema_version" => "trading-lab.lead-close.v2"))
+  end
+
+  def test_loss_streak_counts_in_ukrainian_and_lists_the_results_newest_first
+    text = render("trading.lead-loss-streak", streak_v1)[1]
+    assert_includes text, "⚠️ Трейдер #{TRADER} програв 3 угоди поспіль"
+    assert_includes text, "Результати на маржу, від останньої: -20.00% · -10.00% · -30.00%"
+    assert_includes text, "Останнє закриття 2026-11-30 12:01:25 UTC"
+    assert_includes render("trading.lead-loss-streak", streak_v1("losses" => 2, "pnl_ratios" => %w[-0.2 -0.1]))[1],
+                    "програв 2 угоди"
+    assert_includes render("trading.lead-loss-streak", streak_v1("losses" => 5, "pnl_ratios" => %w[-0.2]))[1],
+                    "програв 5 угод"
+    assert_includes render("trading.lead-loss-streak", streak_v1("losses" => 21, "pnl_ratios" => %w[-0.2]))[1],
+                    "програв 21 угоду"
+    assert_includes render("trading.lead-loss-streak", streak_v1("losses" => 12, "pnl_ratios" => %w[-0.2]))[1],
+                    "програв 12 угод"
+  end
+
+  def test_loss_streak_fails_closed
+    assert_invalid("trading.lead-loss-streak", streak_v1("pnl_ratios" => %w[-0.2 0.1]))
+    assert_invalid("trading.lead-loss-streak", streak_v1("pnl_ratios" => []))
+    assert_invalid("trading.lead-loss-streak", streak_v1("pnl_ratios" => %w[-0.1] * 6, "losses" => 6))
+    assert_invalid("trading.lead-loss-streak", streak_v1("losses" => 2))
+    assert_invalid("trading.lead-loss-streak", streak_v1("after" => "7"))
+    assert_invalid("trading.lead-loss-streak", streak_v1("losses" => 0))
+  end
+
+  def test_every_card_is_one_chunk_without_private_identifiers
+    [["trading.lead-opening", opening_v2], ["trading.lead-close", close_v1],
+     ["trading.lead-loss-streak", streak_v1]].each do |kind, payload|
+      status, text, = render(kind, payload)
+      assert_equal 0, status
+      refute_match(/owner|chat_id|idempotency/, text)
+      assert_operator text.length, :<, 700
+    end
+  end
+end
