@@ -67,7 +67,8 @@ module PrismPorter
         end
 
         head = RECORD_HEADS.fetch(record["verdict"])
-        [head, hit_text(record), "#{count} угод", average_text(record)].compact.join(" · ")
+        trades = "#{count} #{plural(count, 'угода', 'угоди', 'угод')}"
+        [head, hit_text(record), trades, average_text(record)].compact.join(" · ")
       end
 
       def hit_text(record)

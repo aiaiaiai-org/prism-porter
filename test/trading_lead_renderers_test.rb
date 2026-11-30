@@ -78,7 +78,7 @@ class TradingLeadRenderersTest < Minitest::Test
       Відкрито 2026-11-30 12:00:20 UTC
       Trading Lab зафіксував відкриття через 10 с
       Ціна входу для вас: 102 (на 200 bps гірше, ніж у трейдера)
-      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угод · середній +0.80% на угоду
+      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
       Лише інформація, не порада. Рішення за вами.
     TEXT
     assert_equal text, render("trading.lead-opening", opening_v2)[1]
@@ -142,7 +142,7 @@ class TradingLeadRenderersTest < Minitest::Test
       Результат трейдера: +12.00% до ціни · ≈ +120.00% на маржу при плечі 10×
       Для підписника за котируваннями OKX: +17.55% до ціни після комісій
       Утримання 1 хв 5 с · закрито 2026-11-30 12:01:25 UTC
-      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угод · середній +0.80% на угоду
+      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
       Лише інформація, не порада. Рішення за вами.
     TEXT
   end
@@ -192,6 +192,13 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_invalid("trading.lead-loss-streak", streak_v1("losses" => 2))
     assert_invalid("trading.lead-loss-streak", streak_v1("after" => "7"))
     assert_invalid("trading.lead-loss-streak", streak_v1("losses" => 0))
+  end
+
+  def test_the_record_counts_trades_in_the_form_the_number_asks_for
+    { 21 => "21 угода", 34 => "34 угоди", 11 => "11 угод", 85 => "85 угод" }.each do |count, words|
+      text = render("trading.lead-close", close_v1("trader_record" => RECORD.merge("trades_measured" => count)))[1]
+      assert_includes text, "· #{words} ·", count
+    end
   end
 
   def test_every_card_is_one_chunk_without_private_identifiers
