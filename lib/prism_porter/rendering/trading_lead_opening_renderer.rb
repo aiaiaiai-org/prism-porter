@@ -39,8 +39,10 @@ module PrismPorter
       def lines(payload)
         return [*heading(payload), *timing(payload)] unless payload["schema_version"] == SCHEMA_V2
 
-        [*heading(payload), "Ставка трейдера: #{T.stake_text(R.stake(payload['stake']), with_price: true)}",
-         *timing(payload), entry_line(quote(payload)), T.record_line(R.record(payload["trader_record"])), T::DISCLAIMER]
+        ["Трейдер відкрив позицію · #{R.instrument(payload)} · #{R.side(payload)}",
+         entry_line(quote(payload)), *timing(payload), "",
+         "Ставка трейдера: #{T.stake_text(R.stake(payload['stake']), with_price: true)}",
+         *T.footer(payload)]
       end
 
       def heading(payload)
@@ -55,7 +57,7 @@ module PrismPorter
           raise InvalidArtifact, "inconsistent trading observation times"
         end
 
-        ["Відкрито #{T.utc(opened)}", "Trading Lab зафіксував відкриття через #{lag.sub(/\.0+\z/, '')} с"]
+        ["Відкрито #{T.utc(opened)}", "Сигнал через #{T.duration(Rational(lag).round.to_s)}"]
       end
 
       def quote(payload)
@@ -75,9 +77,9 @@ module PrismPorter
       end
 
       def entry_line(quote)
-        return "Ціна входу для вас: котирування OKX на момент сигналу недоступне" unless quote["entry_price"]
+        return "Котирування на момент сигналу: немає даних" unless quote["entry_price"]
 
-        "Ціна входу для вас: #{T.plain(quote['entry_price'])} #{slippage(quote['entry_slippage_bps'])}"
+        "Котирування на момент сигналу: #{T.plain(quote['entry_price'])} #{slippage(quote['entry_slippage_bps'])}"
       end
 
       # Positive bps mean a follower would have entered worse than the trader.
@@ -87,7 +89,7 @@ module PrismPorter
         value = Rational(bps)
         return "(як у трейдера)" if value.zero?
 
-        "(на #{T.plain(bps.delete_prefix('-'))} bps #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
+        "(на #{T.plain(format('%.4f', value.abs / 100))}% #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
       end
     end
   end
