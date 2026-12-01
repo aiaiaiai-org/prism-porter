@@ -62,7 +62,7 @@ module PrismPorter
 
       def footer(payload)
         [record_line(TradingLeadReading.record(payload["trader_record"])),
-         "OKX · трейдер #{TradingLeadReading.trader(payload)} · паперове спостереження"]
+         "OKX · трейдер #{TradingLeadReading.trader(payload)} · паперове спостереження", DISCLAIMER]
       end
 
       def record_line(record)
