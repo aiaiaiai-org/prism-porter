@@ -28,8 +28,9 @@ module PrismPorter
         validate_contract(payload)
         stake = R.stake(payload["stake"])
         closed = R.timestamp(payload["exchange_closed_at"])
-        lines = [*heading(payload, stake), *results(payload, stake), timing(payload, closed),
-                 T.record_line(R.record(payload["trader_record"])), T::DISCLAIMER]
+        lines = ["Трейдер закрив позицію · #{R.instrument(payload)} · #{R.side(payload)}", follower_line(payload),
+                 *results(payload, stake), timing(payload, closed), "", "Ставка трейдера: #{T.stake_text(stake)}",
+                 T.record_line(R.record(payload["trader_record"])), "OKX · трейдер #{R.trader(payload)} · паперове спостереження"]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
@@ -50,15 +51,10 @@ module PrismPorter
         R.invalid!("a follower result and its absence together") if payload["follower_return"].nil? == reason.nil?
       end
 
-      def heading(payload, stake)
-        ["Trading Lab · Паперове спостереження", "OKX · #{R.instrument(payload)} · #{R.side(payload)} · ЗАКРИТО",
-         "Трейдер #{R.trader(payload)}", "Ставка трейдера: #{T.stake_text(stake)}"]
-      end
-
       def results(payload, stake)
         entry = stake["open_price"] ? T.plain(stake["open_price"]) : "—"
         exit_price = payload["close_price"] ? T.plain(payload["close_price"]) : "—"
-        ["Вхід #{entry} → вихід #{exit_price}", trader_line(payload, stake), follower_line(payload)]
+        ["Вхід #{entry} → вихід #{exit_price}", trader_line(payload, stake)]
       end
 
       def trader_line(payload, stake)
@@ -75,7 +71,7 @@ module PrismPorter
           return "Для підписника: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}"
         end
 
-        "Для підписника за котируваннями OKX: #{T.percent(payload['follower_return'])}% до ціни після комісій"
+        "Симуляція за котируваннями OKX: #{T.percent(payload['follower_return'])}% до ціни після комісій"
       end
 
       def timing(payload, closed)

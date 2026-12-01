@@ -71,15 +71,14 @@ class TradingLeadRenderersTest < Minitest::Test
     status, text, = render("trading.lead-opening", opening_v2)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      Trading Lab · Паперове спостереження
-      OKX · BTC-USDT-SWAP · LONG
-      Трейдер #{TRADER}
-      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2 · вхід 100
+      Трейдер відкрив позицію · BTC-USDT-SWAP · LONG
+      Котирування на момент сигналу: 102 (на 2% гірше, ніж у трейдера)
       Відкрито 2026-11-30 12:00:20 UTC
-      Trading Lab зафіксував відкриття через 10 с
-      Ціна входу для вас: 102 (на 200 bps гірше, ніж у трейдера)
+      Сигнал через 10 с
+
+      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2 · вхід 100
       🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
-      Лише інформація, не порада. Рішення за вами.
+      OKX · трейдер #{TRADER} · паперове спостереження
     TEXT
     assert_equal text, render("trading.lead-opening", opening_v2)[1]
   end
@@ -92,14 +91,14 @@ class TradingLeadRenderersTest < Minitest::Test
                   opening_v2("quote" => quote, "stake" => stake,
                              "trader_record" => RECORD.merge("verdict" => "insufficient_data")))[1]
     assert_includes text, "Ставка трейдера: плече 5×"
-    assert_includes text, "Ціна входу для вас: котирування OKX на момент сигналу недоступне"
+    assert_includes text, "Котирування на момент сигналу: немає даних"
     assert_includes text, "⏳ Трейдер: мало даних · 34 з 20 угод"
     hidden = opening_v2("stake" => { "leverage" => nil, "margin" => nil, "size" => nil, "open_price" => nil })
     assert_includes render("trading.lead-opening", hidden)[1], "Ставка трейдера: OKX її не показує"
   end
 
   def test_slippage_reads_better_worse_or_equal
-    [["-35.5", "на 35.5 bps краще"], ["0.0", "(як у трейдера)"], ["12.25", "на 12.25 bps гірше"]].each do |bps, words|
+    [["-35.5", "на 0.355% краще"], ["0.0", "(як у трейдера)"], ["12.25", "на 0.1225% гірше"]].each do |bps, words|
       quote = opening_v2.fetch("quote").merge("entry_slippage_bps" => bps)
       assert_includes render("trading.lead-opening", opening_v2("quote" => quote))[1], words
     end
@@ -134,16 +133,15 @@ class TradingLeadRenderersTest < Minitest::Test
     status, text, = render("trading.lead-close", close_v1)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      Trading Lab · Паперове спостереження
-      OKX · BTC-USDT-SWAP · LONG · ЗАКРИТО
-      Трейдер #{TRADER}
-      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2
+      Трейдер закрив позицію · BTC-USDT-SWAP · LONG
+      Симуляція за котируваннями OKX: +17.55% до ціни після комісій
       Вхід 100 → вихід 112
       Результат трейдера: +12.00% до ціни · ≈ +120.00% на маржу при плечі 10×
-      Для підписника за котируваннями OKX: +17.55% до ціни після комісій
       Утримання 1 хв 5 с · закрито 2026-11-30 12:01:25 UTC
+
+      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2
       🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
-      Лише інформація, не порада. Рішення за вами.
+      OKX · трейдер #{TRADER} · паперове спостереження
     TEXT
   end
 
