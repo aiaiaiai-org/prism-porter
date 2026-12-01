@@ -60,6 +60,11 @@ module PrismPorter
         { 1 => one, 2 => few, 3 => few, 4 => few }.fetch(count % 10, many)
       end
 
+      def footer(payload)
+        [record_line(TradingLeadReading.record(payload["trader_record"])),
+         "OKX · трейдер #{TradingLeadReading.trader(payload)} · паперове спостереження"]
+      end
+
       def record_line(record)
         count = record["trades_measured"]
         if record["verdict"] == "insufficient_data"

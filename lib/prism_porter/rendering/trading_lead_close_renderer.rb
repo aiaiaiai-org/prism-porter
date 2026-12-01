@@ -30,7 +30,7 @@ module PrismPorter
         closed = R.timestamp(payload["exchange_closed_at"])
         lines = ["Трейдер закрив позицію · #{R.instrument(payload)} · #{R.side(payload)}", follower_line(payload),
                  *results(payload, stake), timing(payload, closed), "", "Ставка трейдера: #{T.stake_text(stake)}",
-                 T.record_line(R.record(payload["trader_record"])), "OKX · трейдер #{R.trader(payload)} · паперове спостереження"]
+                 *T.footer(payload)]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 

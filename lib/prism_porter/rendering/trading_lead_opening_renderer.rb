@@ -40,8 +40,9 @@ module PrismPorter
         return [*heading(payload), *timing(payload)] unless payload["schema_version"] == SCHEMA_V2
 
         ["Трейдер відкрив позицію · #{R.instrument(payload)} · #{R.side(payload)}",
-         entry_line(quote(payload)), *timing(payload), "", "Ставка трейдера: #{T.stake_text(R.stake(payload['stake']), with_price: true)}",
-         T.record_line(R.record(payload["trader_record"])), "OKX · трейдер #{R.trader(payload)} · паперове спостереження"]
+         entry_line(quote(payload)), *timing(payload), "",
+         "Ставка трейдера: #{T.stake_text(R.stake(payload['stake']), with_price: true)}",
+         *T.footer(payload)]
       end
 
       def heading(payload)
@@ -88,7 +89,7 @@ module PrismPorter
         value = Rational(bps)
         return "(як у трейдера)" if value.zero?
 
-        "(на #{T.plain(format("%.4f", value.abs / 100))}% #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
+        "(на #{T.plain(format('%.4f', value.abs / 100))}% #{value.positive? ? 'гірше' : 'краще'}, ніж у трейдера)"
       end
     end
   end
