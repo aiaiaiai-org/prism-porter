@@ -24,7 +24,12 @@ module PrismPorter
       def render(envelope)
         payload = envelope.payload
         validate_contract(payload)
-        Domain::Presentation.new(text: lines(payload).join("\n"))
+        body = lines(payload)
+        opening = /\Atrading-lab-lead-opening-([1-9]\d{0,17})\z/.match(envelope.artifact_id)
+        if opening && payload["schema_version"] == SCHEMA_V2
+          body << "Працюємо? Стежити за цією позицією: https://t.me/zeroxda_market_bot?start=focus_#{opening[1]}"
+        end
+        Domain::Presentation.new(text: body.join("\n"))
       end
 
       private

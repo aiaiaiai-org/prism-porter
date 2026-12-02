@@ -45,10 +45,10 @@ class TradingLeadRenderersTest < Minitest::Test
     }.merge(overrides)
   end
 
-  def render(kind, payload)
+  def render(kind, payload, id: "artifact-1")
     request = {
       "schema_version" => "prism-porter.request.v1",
-      "artifact" => { "artifact_kind" => kind, "artifact_id" => "artifact-1", "payload" => payload },
+      "artifact" => { "artifact_kind" => kind, "artifact_id" => id, "payload" => payload },
       "routes" => [{ "artifact_kind" => kind,
                      "logical_context" => { "workspace" => "preview", "channel" => "market.trader-watch" } }]
     }
@@ -65,6 +65,12 @@ class TradingLeadRenderersTest < Minitest::Test
   def assert_invalid(kind, payload)
     status, text, errors = render(kind, payload)
     assert_equal [1, nil, "InvalidArtifact"], [status, text, JSON.parse(errors).fetch("error")]
+  end
+
+  def test_focus_link_identifies_the_delivered_opening
+    status, text, = render("trading.lead-opening", opening_v2, id: "trading-lab-lead-opening-42")
+    assert_equal 0, status
+    assert_includes text, "https://t.me/zeroxda_market_bot?start=focus_42"
   end
 
   def test_opening_v2_shows_the_stake_the_entry_a_follower_could_have_had_and_the_traders_record
