@@ -67,21 +67,18 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_equal [1, nil, "InvalidArtifact"], [status, text, JSON.parse(errors).fetch("error")]
   end
 
-  def test_opening_v2_shows_the_stake_the_entry_a_follower_could_have_had_and_the_traders_record
+  def test_opening_v2_is_one_short_card_with_the_stake_the_entry_a_follower_could_have_had_and_the_record
     status, text, = render("trading.lead-opening", opening_v2)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      Трейдер відкрив позицію · BTC-USDT-SWAP · LONG
-      Котирування на момент сигналу: 102 (на 2% гірше, ніж у трейдера)
-      Відкрито 2026-11-30 12:00:20 UTC
-      Сигнал через 10 с
-
-      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2 · вхід 100
-      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
-      OKX · трейдер #{TRADER} · паперове спостереження
-      Лише інформація, не порада. Рішення за вами.
+      🟢 LONG BTC · 10× · ставка трейдера 20 USDT
+      Вхід 100 → 102 на сигналі · на 2% гірше · за 10 с
+      🟢 рідко промазує · 74% (≥58%) · 34 угоди · +0.80%/угоду
+      OKX · трейдер …#{TRADER[-4..]} · паперове спостереження · не порада
     TEXT
-    assert_equal text, render("trading.lead-opening", opening_v2)[1]
+    assert_operator text.lines.size, :<=, 4
+    assert_includes text, "ставка трейдера", "the stake is the trader's, not a suggestion"
+    assert_includes text, "паперове спостереження", "the card stays a paper observation"
   end
 
   def test_opening_v2_says_so_when_the_quote_is_not_there_and_keeps_hidden_stake_parts_out
@@ -91,15 +88,15 @@ class TradingLeadRenderersTest < Minitest::Test
     text = render("trading.lead-opening",
                   opening_v2("quote" => quote, "stake" => stake,
                              "trader_record" => RECORD.merge("verdict" => "insufficient_data")))[1]
-    assert_includes text, "Ставка трейдера: плече 5×"
-    assert_includes text, "Котирування на момент сигналу: немає даних"
-    assert_includes text, "⏳ Трейдер: мало даних · 34 з 20 угод"
+    assert_includes text, "🟢 LONG BTC · 5×\n"
+    assert_includes text, "Вхід трейдера не показано · котирування на сигналі немає · за 10 с"
+    assert_includes text, "⏳ 34/20 угод · мало даних"
     hidden = opening_v2("stake" => { "leverage" => nil, "margin" => nil, "size" => nil, "open_price" => nil })
-    assert_includes render("trading.lead-opening", hidden)[1], "Ставка трейдера: OKX її не показує"
+    assert_equal "🟢 LONG BTC", render("trading.lead-opening", hidden)[1].lines.first.chomp
   end
 
   def test_slippage_reads_better_worse_or_equal
-    [["-35.5", "на 0.355% краще"], ["0.0", "(як у трейдера)"], ["12.25", "на 0.1225% гірше"]].each do |bps, words|
+    [["-35.5", "на 0.36% краще"], ["0.0", "· як у трейдера"], ["12.25", "на 0.12% гірше"]].each do |bps, words|
       quote = opening_v2.fetch("quote").merge("entry_slippage_bps" => bps)
       assert_includes render("trading.lead-opening", opening_v2("quote" => quote))[1], words
     end
@@ -130,21 +127,22 @@ class TradingLeadRenderersTest < Minitest::Test
                    opening_v2("quote" => opening_v2.fetch("quote").merge("fetched_at" => "yesterday")))
   end
 
-  def test_close_shows_both_results_and_how_long_the_trade_lasted
+  def test_close_is_one_short_card_with_both_results_and_how_long_the_trade_lasted
     status, text, = render("trading.lead-close", close_v1)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      Трейдер закрив позицію · BTC-USDT-SWAP · LONG
-      Симуляція за котируваннями OKX: +17.55% до ціни після комісій
-      Вхід 100 → вихід 112
-      Результат трейдера: +12.00% до ціни · ≈ +120.00% на маржу при плечі 10×
-      Утримання 1 хв 5 с · закрито 2026-11-30 12:01:25 UTC
-
-      Ставка трейдера: маржа 20 USDT · плече 10× · розмір 2
-      🟢 Трейдер: рідко промазує · влучання 74% (не менше 58%) · 34 угоди · середній +0.80% на угоду
-      OKX · трейдер #{TRADER} · паперове спостереження
-      Лише інформація, не порада. Рішення за вами.
+      ⏹ LONG BTC · 10× · трейдер закрив
+      Вхід 100 → вихід 112 · трейдер +12.00% ціни (≈ +120.00% на маржу)
+      Підписник, симуляція OKX: +17.55% ціни після комісій
+      Утримання 1 хв 5 с · закрито 2026-11-30 12:01 UTC
+      🟢 рідко промазує · 74% (≥58%) · 34 угоди · +0.80%/угоду
+      OKX · трейдер …#{TRADER[-4..]} · паперове спостереження · не порада
     TEXT
+    # Three different results, each named for what it is.
+    assert_match(/трейдер \+12\.00% ціни /, text, "the trader's unlevered price return")
+    assert_match(/≈ \+120\.00% на маржу/, text, "an estimate on the margin, marked as one")
+    assert_match(/симуляція OKX: \+17\.55% ціни після комісій/, text, "the follower's simulated return after fees")
+    assert_match(/закрито \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/, text, "a late close keeps its date")
   end
 
   def test_close_names_why_the_follower_has_no_result_and_a_loss_keeps_its_sign
@@ -152,8 +150,8 @@ class TradingLeadRenderersTest < Minitest::Test
                           "trader_return" => "-0.05", "trader_return_levered" => "-0.5", "held_seconds" => nil,
                           "exchange_opened_at" => nil, "close_price" => "95.0")
     text = render("trading.lead-close", unmeasured)[1]
-    assert_includes text, "Для підписника: не оцінено · позиція вже була відкрита, коли Trading Lab почав стежити"
-    assert_includes text, "Результат трейдера: -5.00% до ціни · ≈ -50.00% на маржу при плечі 10×"
+    assert_includes text, "Підписник: не оцінено · позиція вже була відкрита, коли Trading Lab почав стежити"
+    assert_includes text, "трейдер -5.00% ціни (≈ -50.00% на маржу)"
     assert_includes text, "Закрито 2026-11-30 12:01:25 UTC"
     refute_includes text, "Утримання"
   end

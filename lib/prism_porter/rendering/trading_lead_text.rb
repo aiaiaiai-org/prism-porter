@@ -60,6 +60,49 @@ module PrismPorter
         { 1 => one, 2 => few, 3 => few, 4 => few }.fetch(count % 10, many)
       end
 
+      SHORT_HEADS = {
+        "not_copyable" => "🔴 не копіюється",
+        "mixed" => "🟡 змішаний",
+        "rarely_misses" => "🟢 рідко промазує"
+      }.freeze
+      SIDE_MARKS = { "LONG" => "🟢", "SHORT" => "🔴" }.freeze
+
+      # BTC for BTC-USDT-SWAP; any other settlement keeps its full name, so nothing is ever ambiguous.
+      def asset(instrument)
+        instrument.end_with?("-USDT-SWAP") ? instrument.delete_suffix("-USDT-SWAP") : instrument
+      end
+
+      # The side, the asset and the leverage: what a card is about, in one glance.
+      def position_head(payload, stake, mark: nil)
+        side = TradingLeadReading.side(payload)
+        head = "#{mark || SIDE_MARKS.fetch(side)} #{side} #{asset(TradingLeadReading.instrument(payload))}"
+        stake["leverage"] ? "#{head} · #{plain(stake['leverage'])}×" : head
+      end
+
+      # The trader's record in one short line.
+      def short_record(record)
+        count = record["trades_measured"]
+        return "⏳ #{count}/#{record['min_trades']} угод · мало даних" if record["verdict"] == "insufficient_data"
+
+        average = record["average_return"] && "#{percent(record['average_return'])}%/угоду"
+        trades = "#{count} #{plural(count, 'угода', 'угоди', 'угод')}"
+        [SHORT_HEADS.fetch(record["verdict"]), short_hit(record), trades, average].compact.join(" · ")
+      end
+
+      def short_hit(record)
+        return unless record["hit_rate"] && record["hit_rate_lower_bound"]
+
+        rate = percent(record["hit_rate"], digits: 0, signed: false)
+        bound = percent(record["hit_rate_lower_bound"], digits: 0, signed: false)
+        "#{rate}% (≥#{bound}%)"
+      end
+
+      # Who the trader is, shortened, that this is a paper observation, and the one-line disclaimer.
+      def short_footer(payload)
+        code = TradingLeadReading.trader(payload)
+        "OKX · трейдер …#{code[-4..]} · паперове спостереження · не порада"
+      end
+
       def footer(payload)
         [record_line(TradingLeadReading.record(payload["trader_record"])),
          "OKX · трейдер #{TradingLeadReading.trader(payload)} · паперове спостереження", DISCLAIMER]
