@@ -28,9 +28,8 @@ module PrismPorter
         validate_contract(payload)
         stake = R.stake(payload["stake"])
         closed = R.timestamp(payload["exchange_closed_at"])
-        lines = ["Трейдер закрив позицію · #{R.instrument(payload)} · #{R.side(payload)}", follower_line(payload),
-                 *results(payload, stake), timing(payload, closed), "", "Ставка трейдера: #{T.stake_text(stake)}",
-                 *T.footer(payload)]
+        lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake), follower_line(payload),
+                 timing(payload, closed), T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
@@ -51,27 +50,26 @@ module PrismPorter
         R.invalid!("a follower result and its absence together") if payload["follower_return"].nil? == reason.nil?
       end
 
+      # Entry to exit and what the trader made, on the price and on the margin.
       def results(payload, stake)
         entry = stake["open_price"] ? T.plain(stake["open_price"]) : "—"
         exit_price = payload["close_price"] ? T.plain(payload["close_price"]) : "—"
-        ["Вхід #{entry} → вихід #{exit_price}", trader_line(payload, stake)]
+        "Вхід #{entry} → вихід #{exit_price} · #{trader_text(payload, stake)}"
       end
 
-      def trader_line(payload, stake)
-        return "Результат трейдера: не обчислити без ціни входу або виходу" unless payload["trader_return"]
+      def trader_text(payload, stake)
+        return "результат трейдера не обчислити" unless payload["trader_return"]
 
-        line = "Результат трейдера: #{T.percent(payload['trader_return'])}% до ціни"
-        return line unless payload["trader_return_levered"] && stake["leverage"]
+        text = "трейдер #{T.percent(payload['trader_return'])}%"
+        return text unless payload["trader_return_levered"] && stake["leverage"]
 
-        "#{line} · ≈ #{T.percent(payload['trader_return_levered'])}% на маржу при плечі #{T.plain(stake['leverage'])}×"
+        "#{text} (#{T.percent(payload['trader_return_levered'])}% на маржу)"
       end
 
       def follower_line(payload)
-        unless payload["follower_return"]
-          return "Для підписника: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}"
-        end
+        return "Підписник: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}" unless payload["follower_return"]
 
-        "Симуляція за котируваннями OKX: #{T.percent(payload['follower_return'])}% до ціни після комісій"
+        "Підписник (симуляція OKX): #{T.percent(payload['follower_return'])}% після комісій"
       end
 
       def timing(payload, closed)
@@ -81,7 +79,7 @@ module PrismPorter
         return "Закрито #{T.utc(closed)}" unless held
 
         R.invalid!("inconsistent trading close times") unless opened && ((closed - opened) - held.to_i).abs <= 1
-        "Утримання #{T.duration(held)} · закрито #{T.utc(closed)}"
+        "Утримання #{T.duration(held)} · закрито #{closed.strftime('%H:%M')} UTC"
       end
     end
   end
