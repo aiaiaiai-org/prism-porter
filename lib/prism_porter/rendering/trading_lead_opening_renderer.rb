@@ -46,7 +46,7 @@ module PrismPorter
       end
 
       def head(payload, stake)
-        margin = stake["margin"] ? " · маржа #{T.plain(stake['margin'])} USDT" : ""
+        margin = stake["margin"] ? " · ставка трейдера #{T.plain(stake['margin'])} USDT" : ""
         "#{T.position_head(payload, stake)}#{margin}"
       end
 

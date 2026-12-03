@@ -97,10 +97,10 @@ module PrismPorter
         "#{rate}% (≥#{bound}%)"
       end
 
-      # Who the trader is, shortened, and the one-line disclaimer.
+      # Who the trader is, shortened, that this is a paper observation, and the one-line disclaimer.
       def short_footer(payload)
         code = TradingLeadReading.trader(payload)
-        "OKX · трейдер …#{code[-4..]} · не порада"
+        "OKX · трейдер …#{code[-4..]} · паперове спостереження · не порада"
       end
 
       def footer(payload)

@@ -58,18 +58,19 @@ module PrismPorter
         "Вхід #{entry} → вихід #{exit_price} · #{trader_text(payload, stake)}"
       end
 
+      # The trader's result on the price, unlevered, and the estimate of what that made on the margin.
       def trader_text(payload, stake)
         return "результат трейдера не обчислити" unless payload["trader_return"]
 
-        text = "трейдер #{T.percent(payload['trader_return'])}%"
+        text = "трейдер #{T.percent(payload['trader_return'])}% ціни"
         return text unless payload["trader_return_levered"] && stake["leverage"]
 
-        "#{text} (#{T.percent(payload['trader_return_levered'])}% на маржу)"
+        "#{text} (≈ #{T.percent(payload['trader_return_levered'])}% на маржу)"
       end
 
       def follower_line(payload)
         result = payload["follower_return"]
-        return "Підписник (симуляція OKX): #{T.percent(result)}% після комісій" if result
+        return "Підписник, симуляція OKX: #{T.percent(result)}% ціни після комісій" if result
 
         "Підписник: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}"
       end
@@ -81,7 +82,7 @@ module PrismPorter
         return "Закрито #{T.utc(closed)}" unless held
 
         R.invalid!("inconsistent trading close times") unless opened && ((closed - opened) - held.to_i).abs <= 1
-        "Утримання #{T.duration(held)} · закрито #{closed.strftime('%H:%M')} UTC"
+        "Утримання #{T.duration(held)} · закрито #{closed.strftime('%Y-%m-%d %H:%M')} UTC"
       end
     end
   end
