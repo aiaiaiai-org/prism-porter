@@ -6,9 +6,9 @@ require "time"
 module PrismPorter
   module Rendering
     # A paper observation of an OKX lead opening. v1 states the opening and how late the lab saw it;
-    # v2 is the short card: side, asset, leverage and margin; the trader's entry against the price at the
-    # signal; the record; who the trader is. It adds the trader's stake, the entry a follower could have had at the moment of the signal
-    # and the trader's record. It carries no order instructions; the owner reference stays in Market.
+    # v2 is the short card: side, asset, leverage and margin; the trader's entry against the price a
+    # follower could have had at the signal, and how late it came; the trader's record; who the trader
+    # is. It carries no order instructions; the owner reference stays in Market.
     class TradingLeadOpeningRenderer
       R = TradingLeadReading
       T = TradingLeadText
@@ -41,10 +41,13 @@ module PrismPorter
         return [*heading(payload), *timing(payload)] unless payload["schema_version"] == SCHEMA_V2
 
         stake = R.stake(payload["stake"])
-        [T.position_head(payload, stake) + (stake["margin"] ? " · маржа #{T.plain(stake['margin'])} USDT" : ""),
-         entry_line(stake, quote(payload), lag(payload)),
-         T.short_record(R.record(payload["trader_record"])),
-         T.short_footer(payload)]
+        [head(payload, stake), entry_line(stake, quote(payload), lag(payload)),
+         T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
+      end
+
+      def head(payload, stake)
+        margin = stake["margin"] ? " · маржа #{T.plain(stake['margin'])} USDT" : ""
+        "#{T.position_head(payload, stake)}#{margin}"
       end
 
       def heading(payload)

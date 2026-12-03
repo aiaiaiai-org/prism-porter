@@ -84,10 +84,17 @@ module PrismPorter
         count = record["trades_measured"]
         return "⏳ #{count}/#{record['min_trades']} угод · мало даних" if record["verdict"] == "insufficient_data"
 
-        hit = record["hit_rate"] && record["hit_rate_lower_bound"] &&
-              "#{percent(record['hit_rate'], digits: 0, signed: false)}% (≥#{percent(record['hit_rate_lower_bound'], digits: 0, signed: false)}%)"
         average = record["average_return"] && "#{percent(record['average_return'])}%/угоду"
-        [SHORT_HEADS.fetch(record["verdict"]), hit, "#{count} #{plural(count, 'угода', 'угоди', 'угод')}", average].compact.join(" · ")
+        trades = "#{count} #{plural(count, 'угода', 'угоди', 'угод')}"
+        [SHORT_HEADS.fetch(record["verdict"]), short_hit(record), trades, average].compact.join(" · ")
+      end
+
+      def short_hit(record)
+        return unless record["hit_rate"] && record["hit_rate_lower_bound"]
+
+        rate = percent(record["hit_rate"], digits: 0, signed: false)
+        bound = percent(record["hit_rate_lower_bound"], digits: 0, signed: false)
+        "#{rate}% (≥#{bound}%)"
       end
 
       # Who the trader is, shortened, and the one-line disclaimer.

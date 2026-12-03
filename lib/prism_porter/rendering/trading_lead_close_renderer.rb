@@ -28,8 +28,9 @@ module PrismPorter
         validate_contract(payload)
         stake = R.stake(payload["stake"])
         closed = R.timestamp(payload["exchange_closed_at"])
-        lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake), follower_line(payload),
-                 timing(payload, closed), T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
+        lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
+                 follower_line(payload), timing(payload, closed),
+                 T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
@@ -67,9 +68,10 @@ module PrismPorter
       end
 
       def follower_line(payload)
-        return "Підписник: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}" unless payload["follower_return"]
+        result = payload["follower_return"]
+        return "Підписник (симуляція OKX): #{T.percent(result)}% після комісій" if result
 
-        "Підписник (симуляція OKX): #{T.percent(payload['follower_return'])}% після комісій"
+        "Підписник: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}"
       end
 
       def timing(payload, closed)
