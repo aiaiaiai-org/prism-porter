@@ -141,7 +141,7 @@ class TradingLeadRenderersTest < Minitest::Test
     # Three different results, each named for what it is.
     assert_match(/результат без плеча \+12\.00% /, text, "the trader's unlevered price return")
     assert_match(/≈ \+120\.00% на маржу/, text, "an estimate on the margin, marked as one")
-    assert_match(/Симуляція підписника: \+17\.55% без плеча після комісій/, text, "the follower's simulated return after fees")
+    assert_match(/Симуляція підписника: \+17\.55% без плеча після комісій/, text)
     assert_match(/закрито \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/, text, "a late close keeps its date")
   end
 
