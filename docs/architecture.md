@@ -42,6 +42,10 @@ Chunking is lossless. Concatenating chunk text in `position` order reconstructs 
 - `mail.digest` accepts `prism-mail.digest.v1` and the current Hub aggregate `prism-hub.mail-digests.v1`.
 - `mail.invitation` accepts `prism-mail.invitation.v1` and omits optional fields that are absent from the artifact.
 - `signal.alert` accepts `prism-hub.signal-alert.v1` and renders it in Ukrainian (see below).
+- `trading.lead-opening` accepts `trading-lab.lead-opening.v1` and `v2` and renders a paper observation of an OKX lead opening. v2 adds the trader's stake (any part OKX hides is left out), the entry price a follower could have had at the moment of the signal with its slippage against the trader's own entry, and the trader's record (a verdict and the numbers it rests on). The card contains observation facts and carries no order instructions. The owner reference stays in Market.
+- `trading.lead-close` accepts `trading-lab.lead-close.v1`: the trader's result on the price and, approximately, on his margin, what a follower acting on the lab's signals would have made after fees (or why that is unknown), the holding time and the trader's record.
+- `trading.lead-loss-streak` accepts `trading-lab.lead-loss-streak.v1`: how many losing closes in a row, their results newest first and the trader's record.
+- All three read their payload strictly: unknown keys, malformed numbers, an entry price without a fresh quote, a follower result together with the reason for its absence, or times that disagree fail with `InvalidArtifact`.
 - `signal.board` and `signal.status` accept `prism-hub.signal-board.v1` and `prism-hub.signal-status.v1`: one person's live board of an attack and the status line above it (see below).
 
 ## Transactional identity email (ephemeral API)
