@@ -1,7 +1,6 @@
 # © 2026 aiaiaiai · aiaiaiai.org
 # SPDX-License-Identifier: Apache-2.0
 
-require "bigdecimal"
 require "time"
 require "uri"
 
@@ -37,7 +36,7 @@ module PrismPorter
       end
 
       def positive_amount?(pnl)
-        pnl.is_a?(String) && /\A\d{1,32}(?:\.\d{1,32})?\z/.match?(pnl) && BigDecimal(pnl).positive?
+        pnl.is_a?(String) && /\A\d{1,32}(?:\.\d{1,32})?\z/.match?(pnl) && Rational(pnl).positive?
       end
 
       def valid_code?(code)

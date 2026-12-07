@@ -63,7 +63,12 @@ module PrismPorter
         code, pnl, count = value.values_at("unique_code", "pnl_usdt", "closed_count")
         raise InvalidArtifact, "invalid trader" unless valid_trader?(code, pnl, count)
 
-        "#{index}. …#{code[-4, 4]} · +#{format('%.2f', BigDecimal(pnl))} USDT · закрито: #{count}"
+        "#{index}. …#{code[-4, 4]} · +#{amount(pnl)} USDT · закрито: #{count}"
+      end
+
+      def amount(pnl)
+        whole, cents = (Rational(pnl) * 100).round.divmod(100)
+        "#{whole}.#{format('%02d', cents)}"
       end
 
       def valid_trader?(code, pnl, count)
