@@ -13,6 +13,7 @@ Current bootstrap supports:
 - **ephemeral** `identity.email-challenge.v1` rendering for client-scoped identity verification, link, sign-in, and recovery emails (not exposed through the serializable CLI/DeliveryIntent);
 - deterministic `signal.alert` rendering in Ukrainian for `prism-hub.signal-alert.v1`;
 - `signal.board` and `signal.status`: one person's live board of an attack and its status line;
+- Ukrainian plain-text cards for paper OKX lead news from Trading Lab: openings (`trading.lead-opening`, `trading-lab.lead-opening.v1` and `v2` with the trader's stake, the entry a follower could have had and the trader's record), confirmed closes (`trading.lead-close`) and losing streaks (`trading.lead-loss-streak`);
 - transient PCM WAV to Ogg/Opus voice presentation via an explicit delivery profile;
 - lossless transport-neutral chunking with position metadata;
 - stable delivery idempotency keys;
