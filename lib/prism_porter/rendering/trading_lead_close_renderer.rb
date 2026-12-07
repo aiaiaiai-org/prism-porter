@@ -30,7 +30,7 @@ module PrismPorter
         closed = R.timestamp(payload["exchange_closed_at"])
         lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
                  follower_line(payload), timing(payload, closed),
-                 T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
+                 T.short_record(R.record(payload["trader_record"])), "OKX · трейдер …#{R.trader(payload)[-4..]}"]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
@@ -55,17 +55,27 @@ module PrismPorter
       def results(payload, stake)
         entry = stake["open_price"] ? T.plain(stake["open_price"]) : "—"
         exit_price = payload["close_price"] ? T.plain(payload["close_price"]) : "—"
-        "Вхід #{entry} → вихід #{exit_price} · #{trader_text(payload, stake)}"
+        "Вхід #{entry} → вихід #{exit_price}\n#{price_change(payload, stake)}\n#{trader_text(payload, stake)}"
+      end
+
+      def price_change(payload, stake)
+        entry = stake["open_price"]
+        exit_price = payload["close_price"]
+        label = "Зміна ціни #{T.asset(R.instrument(payload))}:"
+        return "#{label} не обчислено" unless entry && exit_price
+
+        change = (Rational(exit_price) - Rational(entry)) / Rational(entry)
+        "#{label} #{T.percent(change)}%"
       end
 
       # The trader's result on the price, unlevered, and the estimate of what that made on the margin.
       def trader_text(payload, stake)
-        return "результат трейдера не обчислити" unless payload["trader_return"]
+        return "Результат позиції: не обчислено" unless payload["trader_return"]
 
-        text = "результат без плеча #{T.percent(payload['trader_return'])}%"
+        text = "Результат позиції: #{T.percent(payload['trader_return'])}% без плеча"
         return text unless payload["trader_return_levered"] && stake["leverage"]
 
-        "#{text} (≈ #{T.percent(payload['trader_return_levered'])}% на маржу)"
+        "#{text}\nРезультат на маржу: ≈ #{T.percent(payload['trader_return_levered'])}% до комісій"
       end
 
       def follower_line(payload)
