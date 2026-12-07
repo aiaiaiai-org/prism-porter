@@ -30,11 +30,16 @@ module PrismPorter
         closed = R.timestamp(payload["exchange_closed_at"])
         lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
                  follower_line(payload), timing(payload, closed),
-                 T.short_record(R.record(payload["trader_record"])), "OKX · трейдер …#{R.trader(payload)[-4..]}"]
+                 T.short_record(R.record(payload["trader_record"])), footer(payload)]
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
       private
+
+      # The close repeats no suffix of the opening card: only who the trader is.
+      def footer(payload)
+        "OKX · трейдер …#{R.trader(payload)[-4..]}"
+      end
 
       def validate_contract(payload)
         raise InvalidArtifact, "unsupported trading lead close" unless R.contract?(payload, SCHEMA, KEYS)
@@ -62,7 +67,8 @@ module PrismPorter
         entry = stake["open_price"]
         exit_price = payload["close_price"]
         label = "Зміна ціни #{T.asset(R.instrument(payload))}:"
-        return "#{label} не обчислено" unless entry && exit_price
+        # The format also admits a zero price; a change from zero is not a number, so it is not shown as one.
+        return "#{label} не обчислено" unless entry && exit_price && Rational(entry).positive?
 
         change = (Rational(exit_price) - Rational(entry)) / Rational(entry)
         "#{label} #{T.percent(change)}%"

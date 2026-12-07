@@ -163,7 +163,7 @@ class TradingLeadRenderersTest < Minitest::Test
     [["95.0", "0.05", "-5.00%", "+5.00%"], ["105.0", "-0.05", "+5.00%", "-5.00%"],
      ["100.0", "0", "0.00%", "0.00%"]].each do |price, result, movement, position|
       text = render("trading.lead-close", close_v1("side" => "short", "close_price" => price,
-                                                  "trader_return" => result, "trader_return_levered" => nil))[1]
+                                                   "trader_return" => result, "trader_return_levered" => nil))[1]
       assert_includes text, "Зміна ціни BTC: #{movement}"
       assert_includes text, "Результат позиції: #{position} без плеча"
       refute_includes text, "Результат на маржу:"
@@ -172,9 +172,17 @@ class TradingLeadRenderersTest < Minitest::Test
 
   def test_missing_close_price_is_not_a_zero_price_change
     text = render("trading.lead-close", close_v1("close_price" => nil, "trader_return" => nil,
-                                                "trader_return_levered" => nil))[1]
+                                                 "trader_return_levered" => nil))[1]
     assert_includes text, "Зміна ціни BTC: не обчислено"
     assert_includes text, "Результат позиції: не обчислено"
+  end
+
+  def test_a_zero_entry_price_is_not_a_price_change
+    stake = close_v1["stake"].merge("open_price" => "0")
+    status, text = render("trading.lead-close", close_v1("stake" => stake))
+    assert_equal 0, status
+    assert_includes text, "Зміна ціни BTC: не обчислено"
+    assert_includes text, "Вхід 0 → вихід 112"
   end
 
   def test_close_fails_closed
