@@ -15,7 +15,8 @@ module PrismPorter
       "signal.status" => Rendering::SignalStatusRenderer.new,
       "trading.lead-opening" => Rendering::TradingLeadOpeningRenderer.new,
       "trading.lead-close" => Rendering::TradingLeadCloseRenderer.new,
-      "trading.lead-loss-streak" => Rendering::TradingLeadLossStreakRenderer.new
+      "trading.lead-loss-streak" => Rendering::TradingLeadLossStreakRenderer.new,
+      "trading.weekly-digest" => Rendering::TradingWeeklyDigestRenderer.new
     }.freeze
 
     def self.run(input: $stdin, output: $stdout, errors: $stderr)
