@@ -1,9 +1,7 @@
 # © 2026 aiaiaiai · aiaiaiai.org
 # SPDX-License-Identifier: Apache-2.0
 
-require "bigdecimal"
-require "time"
-require "uri"
+require_relative "trading_weekly_digest_validation"
 
 module PrismPorter
   module Rendering
@@ -11,91 +9,91 @@ module PrismPorter
     class TradingWeeklyDigestRenderer
       SCHEMA = "prism.trading-weekly-digest.v1".freeze
       SOURCE = "okx_public_closed_swap_positions".freeze
-      CODE = /\A(?:[0-9A-Za-z]{16}|[0-9]{18})\z/
-      UTC = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z\z/
+      include TradingWeeklyDigestValidation
 
       def render(envelope)
         payload = envelope.payload
-        unless payload["schema_version"] == SCHEMA && payload["source"] == SOURCE
-          raise InvalidArtifact, "unsupported weekly digest"
-        end
+        validate_schema(payload)
         from, to = window(payload["window"])
-        traders = array(payload["traders"])
-        omitted = omissions(payload["omitted_traders"])
-        candidates = payload["candidates"]
-        unless candidates.is_a?(Integer) && (1..10).cover?(candidates) && traders.size + omitted.size <= candidates
-          raise InvalidArtifact, "invalid weekly digest candidate count"
-        end
-        rows = traders.map.with_index(1) { |row, index| trader(row, index) }
-        codes = traders.map { |row| row["unique_code"] } + omitted
-        raise InvalidArtifact, "duplicate trader" unless codes.uniq.size == codes.size
-
+        traders, omitted = participants(payload)
         links = array(payload["news"]).map { |item| source(item, from, to) }
-        lines = ["Дайджест за 7 днів · #{from.strftime('%d.%m')}–#{to.strftime('%d.%m')} UTC", "", "Реалізований результат трейдерів OKX"]
-        lines.concat(rows.empty? ? ["Немає підтверджених додатних результатів у вибірці."] : rows)
-        lines << "Поза рейтингом через брак даних: #{omitted.size} з #{candidates}." unless omitted.empty?
-        lines.concat(["", "Новини", *links]) unless links.empty?
+        lines = heading(from, to) + trader_lines(traders, omitted, payload.fetch("candidates"))
+        lines.push("", "Новини", *links) unless links.empty?
         Domain::Presentation.new(text: lines.join("\n"))
       end
 
       private
 
-      def window(value)
-        raise InvalidArtifact, "invalid weekly digest window" unless value.is_a?(Hash)
-        from, to = value.values_at("from", "to").map { |date| timestamp(date) }
-        raise InvalidArtifact, "invalid weekly digest window" unless to - from == 7 * 86_400
-        [from, to]
+      def validate_schema(payload)
+        return if payload["schema_version"] == SCHEMA && payload["source"] == SOURCE
+
+        raise InvalidArtifact, "unsupported weekly digest"
       end
 
-      def timestamp(value)
-        raise InvalidArtifact, "expected UTC timestamp" unless value.is_a?(String) && UTC.match?(value)
-        Time.iso8601(value)
-      rescue ArgumentError
-        raise InvalidArtifact, "invalid UTC timestamp"
+      def participants(payload)
+        traders = array(payload["traders"])
+        omitted = omissions(payload["omitted_traders"])
+        validate_candidate_count(payload["candidates"], traders.size + omitted.size)
+        [traders, omitted]
       end
 
-      def array(value, max: 3)
-        raise InvalidArtifact, "invalid weekly digest entries" unless value.is_a?(Array) && value.size <= max
-        value
+      def validate_candidate_count(count, explained)
+        return if count.is_a?(Integer) && (1..10).cover?(count) && explained <= count
+
+        raise InvalidArtifact, "invalid weekly digest candidate count"
+      end
+
+      def heading(from, to)
+        period = "#{from.strftime('%d.%m')}–#{to.strftime('%d.%m')} UTC"
+        ["Дайджест за 7 днів · #{period}", "", "Реалізований результат трейдерів OKX"]
+      end
+
+      def trader_lines(traders, omitted, count)
+        rows = traders.map.with_index(1) { |row, index| trader(row, index) }
+        codes = traders.map { |row| row["unique_code"] } + omitted
+        raise InvalidArtifact, "duplicate trader" unless codes.uniq.size == codes.size
+
+        rows << "Немає підтверджених додатних результатів у вибірці." if rows.empty?
+        rows << "Поза рейтингом через брак даних: #{omitted.size} з #{count}." unless omitted.empty?
+        rows
       end
 
       def trader(value, index)
         raise InvalidArtifact, "invalid trader" unless value.is_a?(Hash)
+
         code, pnl, count = value.values_at("unique_code", "pnl_usdt", "closed_count")
-        unless code.is_a?(String) && CODE.match?(code) &&
-               pnl.is_a?(String) && /\A\d{1,32}(?:\.\d{1,32})?\z/.match?(pnl) && BigDecimal(pnl).positive? &&
-               count.is_a?(Integer) && (1..100).cover?(count)
-          raise InvalidArtifact, "invalid trader"
-        end
+        raise InvalidArtifact, "invalid trader" unless valid_trader?(code, pnl, count)
+
         "#{index}. …#{code[-4, 4]} · +#{format('%.2f', BigDecimal(pnl))} USDT · закрито: #{count}"
       end
 
+      def valid_trader?(code, pnl, count)
+        valid_code?(code) && count.is_a?(Integer) && (1..100).cover?(count) && positive_amount?(pnl)
+      end
+
       def omissions(values)
+        reasons = %w[partial_history missing_pnl upstream_unavailable]
         array(values, max: 10).map do |row|
           code = row.is_a?(Hash) && row["unique_code"]
-          unless code.is_a?(String) && CODE.match?(code) && %w[partial_history missing_pnl upstream_unavailable].include?(row["reason"])
-            raise InvalidArtifact, "invalid omission"
-          end
+          raise InvalidArtifact, "invalid omission" unless valid_code?(code) && reasons.include?(row["reason"])
+
           code
         end
       end
 
       def source(value, from, to)
         raise InvalidArtifact, "invalid source" unless value.is_a?(Hash)
+
         title, url, published = value.values_at("title", "url", "published_at")
-        unless title.is_a?(String) && (1..160).cover?(title.strip.length) && !title.match?(/[[:cntrl:]]/) &&
-               url.is_a?(String) && url.bytesize <= 500
-          raise InvalidArtifact, "invalid source"
-        end
-        uri = URI.parse(url)
+        raise InvalidArtifact, "invalid source title" unless valid_title?(title)
+
+        validate_source_url(url)
         date = timestamp(published)
-        unless uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty? && !uri.userinfo && from <= date && date < to
-          raise InvalidArtifact, "invalid source"
-        end
+        raise InvalidArtifact, "source is outside the issue window" unless from <= date && date < to
+
         "• #{title.strip}\n  #{url}"
-      rescue URI::InvalidURIError
-        raise InvalidArtifact, "invalid source URL"
       end
+
     end
   end
 end
