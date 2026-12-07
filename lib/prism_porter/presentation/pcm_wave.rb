@@ -10,7 +10,6 @@ module PrismPorter
 
       module_function
 
-
       def validate!(bytes)
         unless bytes.is_a?(String) && bytes.bytesize.between?(44, MAX_BYTES) &&
                bytes.start_with?("RIFF") && bytes.byteslice(8, 4) == "WAVE" &&
@@ -68,6 +67,7 @@ module PrismPorter
         unless [codec, bits] == [1, 16] && [1, 2].include?(channels) && rate.between?(8_000, 48_000)
           raise InvalidArtifact, "unsupported WAV PCM format"
         end
+
         validate_alignment(channels, rate, byte_rate, alignment, size)
         byte_rate
       end
