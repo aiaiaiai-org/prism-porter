@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 require_relative "trading_weekly_digest_validation"
+require_relative "trading_weekly_digest_v2"
 
 module PrismPorter
   module Rendering
@@ -13,6 +14,18 @@ module PrismPorter
 
       def render(envelope)
         payload = envelope.payload
+        return TradingWeeklyDigestV2.new.render(payload) if v2?(payload)
+
+        render_v1(payload)
+      end
+
+      private
+
+      def v2?(payload)
+        payload.is_a?(Hash) && payload["schema_version"] == TradingWeeklyDigestV2::SCHEMA
+      end
+
+      def render_v1(payload)
         validate_schema(payload)
         from, to = window(payload["window"])
         traders, omitted = participants(payload)
@@ -20,8 +33,6 @@ module PrismPorter
         body.concat(news_lines(payload["news"], from, to))
         Domain::Presentation.new(text: body.join("\n"))
       end
-
-      private
 
       def validate_schema(payload)
         return if payload["schema_version"] == SCHEMA && payload["source"] == SOURCE
