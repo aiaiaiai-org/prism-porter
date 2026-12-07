@@ -86,15 +86,14 @@ module PrismPorter
 
         average = record["average_return"] && "#{percent(record['average_return'])}%/угоду"
         trades = "#{count} #{plural(count, 'угода', 'угоди', 'угод')}"
-        [SHORT_HEADS.fetch(record["verdict"]), short_hit(record), trades, average].compact.join(" · ")
+        [short_hit(record) || SHORT_HEADS.fetch(record["verdict"]), trades, average].compact.join(" · ")
       end
 
       def short_hit(record)
-        return unless record["hit_rate"] && record["hit_rate_lower_bound"]
+        return unless record["hit_rate"]
 
         rate = percent(record["hit_rate"], digits: 0, signed: false)
-        bound = percent(record["hit_rate_lower_bound"], digits: 0, signed: false)
-        "#{rate}% (≥#{bound}%)"
+        "Прибуткові симуляції: #{rate}%"
       end
 
       # Who the trader is, shortened, that this is a paper observation, and the one-line disclaimer.
