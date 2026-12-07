@@ -16,10 +16,9 @@ module PrismPorter
         validate_schema(payload)
         from, to = window(payload["window"])
         traders, omitted = participants(payload)
-        links = array(payload["news"]).map { |item| source(item, from, to) }
-        lines = heading(from, to) + trader_lines(traders, omitted, payload.fetch("candidates"))
-        lines.push("", "Новини", *links) unless links.empty?
-        Domain::Presentation.new(text: lines.join("\n"))
+        body = heading(from, to) + trader_lines(traders, omitted, payload.fetch("candidates"))
+        body.concat(news_lines(payload["news"], from, to))
+        Domain::Presentation.new(text: body.join("\n"))
       end
 
       private
@@ -81,6 +80,11 @@ module PrismPorter
         end
       end
 
+      def news_lines(news, from, to)
+        links = array(news).map { |item| source(item, from, to) }
+        links.empty? ? [] : ["", "Новини", *links]
+      end
+
       def source(value, from, to)
         raise InvalidArtifact, "invalid source" unless value.is_a?(Hash)
 
@@ -93,7 +97,6 @@ module PrismPorter
 
         "• #{title.strip}\n  #{url}"
       end
-
     end
   end
 end
