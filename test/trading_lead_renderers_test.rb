@@ -73,7 +73,7 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_equal <<~TEXT.chomp, text
       🟢 LONG BTC · 10× · ставка трейдера 20 USDT
       Вхід 100 → 102 на сигналі · на 2% гірше · за 10 с
-      🟢 рідко промазує · 74% (≥58%) · 34 угоди · +0.80%/угоду
+      Прибуткові симуляції: 74% · 34 угоди · +0.80%/угоду
       OKX · трейдер …#{TRADER[-4..]} · паперове спостереження · не порада
     TEXT
     assert_operator text.lines.size, :<=, 4
@@ -132,16 +132,16 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
       ⏹ LONG BTC · 10× · трейдер закрив
-      Вхід 100 → вихід 112 · трейдер +12.00% ціни (≈ +120.00% на маржу)
-      Підписник, симуляція OKX: +17.55% ціни після комісій
+      Вхід 100 → вихід 112 · результат без плеча +12.00% (≈ +120.00% на маржу)
+      Симуляція підписника: +17.55% без плеча після комісій
       Утримання 1 хв 5 с · закрито 2026-11-30 12:01 UTC
-      🟢 рідко промазує · 74% (≥58%) · 34 угоди · +0.80%/угоду
+      Прибуткові симуляції: 74% · 34 угоди · +0.80%/угоду
       OKX · трейдер …#{TRADER[-4..]} · паперове спостереження · не порада
     TEXT
     # Three different results, each named for what it is.
-    assert_match(/трейдер \+12\.00% ціни /, text, "the trader's unlevered price return")
+    assert_match(/результат без плеча \+12\.00% /, text, "the trader's unlevered price return")
     assert_match(/≈ \+120\.00% на маржу/, text, "an estimate on the margin, marked as one")
-    assert_match(/симуляція OKX: \+17\.55% ціни після комісій/, text, "the follower's simulated return after fees")
+    assert_match(/Симуляція підписника: \+17\.55% без плеча після комісій/, text, "the follower's simulated return after fees")
     assert_match(/закрито \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/, text, "a late close keeps its date")
   end
 
@@ -151,7 +151,7 @@ class TradingLeadRenderersTest < Minitest::Test
                           "exchange_opened_at" => nil, "close_price" => "95.0")
     text = render("trading.lead-close", unmeasured)[1]
     assert_includes text, "Підписник: не оцінено · позиція вже була відкрита, коли Trading Lab почав стежити"
-    assert_includes text, "трейдер -5.00% ціни (≈ -50.00% на маржу)"
+    assert_includes text, "результат без плеча -5.00% (≈ -50.00% на маржу)"
     assert_includes text, "Закрито 2026-11-30 12:01:25 UTC"
     refute_includes text, "Утримання"
   end

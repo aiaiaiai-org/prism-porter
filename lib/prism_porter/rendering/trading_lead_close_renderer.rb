@@ -62,7 +62,7 @@ module PrismPorter
       def trader_text(payload, stake)
         return "результат трейдера не обчислити" unless payload["trader_return"]
 
-        text = "трейдер #{T.percent(payload['trader_return'])}% ціни"
+        text = "результат без плеча #{T.percent(payload['trader_return'])}%"
         return text unless payload["trader_return_levered"] && stake["leverage"]
 
         "#{text} (≈ #{T.percent(payload['trader_return_levered'])}% на маржу)"
@@ -70,7 +70,7 @@ module PrismPorter
 
       def follower_line(payload)
         result = payload["follower_return"]
-        return "Підписник, симуляція OKX: #{T.percent(result)}% ціни після комісій" if result
+        return "Симуляція підписника: #{T.percent(result)}% без плеча після комісій" if result
 
         "Підписник: не оцінено · #{REASONS.fetch(payload['follower_unmeasured_reason'])}"
       end
