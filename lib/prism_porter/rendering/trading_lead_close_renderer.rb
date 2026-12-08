@@ -19,6 +19,8 @@ module PrismPorter
       REASONS = {
         "no_entry_quote" => "немає свіжого котирування OKX на вході",
         "no_exit_quote" => "немає свіжого котирування OKX на виході",
+        "late_entry" => "Trading Lab побачив відкриття надто пізно, щоб повторити його",
+        "late_exit" => "Trading Lab побачив закриття надто пізно, щоб повторити його",
         "unknown_side" => "напрям позиції невідомий",
         "not_seen_opening" => "позиція вже була відкрита, коли Trading Lab почав стежити"
       }.freeze

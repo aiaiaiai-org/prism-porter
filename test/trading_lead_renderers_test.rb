@@ -159,6 +159,15 @@ class TradingLeadRenderersTest < Minitest::Test
     refute_includes text, "Утримання"
   end
 
+  def test_a_trade_the_lab_saw_too_late_says_so_instead_of_being_refused
+    { "late_entry" => "відкриття", "late_exit" => "закриття" }.each do |reason, what|
+      status, text = render("trading.lead-close",
+                            close_v1("follower_return" => nil, "follower_unmeasured_reason" => reason))
+      assert_equal 0, status
+      assert_includes text, "Підписник: не оцінено · Trading Lab побачив #{what} надто пізно, щоб повторити його"
+    end
+  end
+
   def test_short_price_direction_is_independent_of_position_return
     [["95.0", "0.05", "-5.00%", "+5.00%"], ["105.0", "-0.05", "+5.00%", "-5.00%"],
      ["100.0", "0", "0.00%", "0.00%"]].each do |price, result, movement, position|
