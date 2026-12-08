@@ -30,17 +30,20 @@ module PrismPorter
         validate_contract(payload)
         stake = R.stake(payload["stake"])
         closed = R.timestamp(payload["exchange_closed_at"])
-        lines = ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
-                 follower_line(payload), timing(payload, closed),
-                 T.short_record(R.record(payload["trader_record"])), footer(payload)]
-        Domain::Presentation.new(text: lines.join("\n"))
+        Domain::Presentation.new(text: lines(payload, stake, closed).join("\n"), preview_url: R.avatar(payload))
       end
 
       private
 
+      def lines(payload, stake, closed)
+        ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
+         follower_line(payload), timing(payload, closed),
+         T.short_record(R.record(payload["trader_record"])), footer(payload)]
+      end
+
       # The close repeats no suffix of the opening card: only who the trader is.
       def footer(payload)
-        "OKX · трейдер …#{R.trader(payload)[-4..]}"
+        "OKX · трейдер #{T.who(payload)}"
       end
 
       def validate_contract(payload)

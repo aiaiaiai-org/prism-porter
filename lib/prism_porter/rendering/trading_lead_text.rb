@@ -98,13 +98,19 @@ module PrismPorter
 
       # Who the trader is, shortened, that this is a paper observation, and the one-line disclaimer.
       def short_footer(payload)
-        code = TradingLeadReading.trader(payload)
-        "OKX · трейдер …#{code[-4..]} · паперове спостереження · не порада"
+        "OKX · трейдер #{who(payload)} · паперове спостереження · не порада"
       end
 
       def footer(payload)
         [record_line(TradingLeadReading.record(payload["trader_record"])),
-         "OKX · трейдер #{TradingLeadReading.trader(payload)} · паперове спостереження", DISCLAIMER]
+         "OKX · трейдер #{TradingLeadReading.trader_label(payload)} · паперове спостереження", DISCLAIMER]
+      end
+
+      # A name with the short code in brackets, or the short code alone when the lab gave no name.
+      def who(payload)
+        return "…#{TradingLeadReading.trader(payload)[-4..]}" if payload["trader_name"].nil?
+
+        TradingLeadReading.trader_label(payload)
       end
 
       def record_line(record)

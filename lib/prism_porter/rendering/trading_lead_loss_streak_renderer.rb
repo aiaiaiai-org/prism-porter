@@ -16,7 +16,7 @@ module PrismPorter
         payload = envelope.payload
         validate_contract(payload)
         R.timestamp(payload["observed_at"])
-        Domain::Presentation.new(text: lines(payload).join("\n"))
+        Domain::Presentation.new(text: lines(payload).join("\n"), preview_url: R.avatar(payload))
       end
 
       private
@@ -38,7 +38,7 @@ module PrismPorter
         losses = payload["losses"]
         noun = T.plural(losses, "угоду", "угоди", "угод")
         results = payload["pnl_ratios"].map { |ratio| "#{T.percent(ratio)}%" }.join(" · ")
-        [T::HEADLINE, "⚠️ Трейдер #{R.trader(payload)} програв #{losses} #{noun} поспіль",
+        [T::HEADLINE, "⚠️ Трейдер #{R.trader_label(payload)} програв #{losses} #{noun} поспіль",
          "Останнє закриття #{T.utc(R.timestamp(payload['last_closed_at']))}",
          "Результати на маржу, від останньої: #{results}", T.record_line(R.record(payload["trader_record"])), T::DISCLAIMER]
       end
