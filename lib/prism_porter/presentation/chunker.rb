@@ -20,7 +20,8 @@ module PrismPorter
         texts = split(presentation.text)
         total = texts.length
         texts.each_with_index.map do |text, index|
-          Domain::Presentation::Chunk.new(text: text.freeze, position: index + 1, total: total)
+          Domain::Presentation::Chunk.new(text: text.freeze, position: index + 1, total: total,
+                                          preview_url: index.zero? ? presentation.preview_url : nil)
         end.freeze
       end
 

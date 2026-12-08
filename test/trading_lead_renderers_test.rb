@@ -45,6 +45,51 @@ class TradingLeadRenderersTest < Minitest::Test
     }.merge(overrides)
   end
 
+  AVATAR = "https://static.okx.com/cdn/okex/users/headimages/20261205/a7c73d4897cd4e3883aa3049815b8f19".freeze
+
+  def chunks_of(kind, payload)
+    request = {
+      "schema_version" => "prism-porter.request.v1",
+      "artifact" => { "artifact_kind" => kind, "artifact_id" => "artifact-1", "payload" => payload },
+      "routes" => [{ "artifact_kind" => kind,
+                     "logical_context" => { "workspace" => "preview", "channel" => "market.trader-watch" } }]
+    }
+    output = StringIO.new
+    PrismPorter::CLI.run(input: StringIO.new(JSON.generate(request)), output: output, errors: StringIO.new)
+    JSON.parse(output.string).fetch("chunks")
+  end
+
+  def test_a_name_and_a_picture_give_each_card_the_name_with_the_short_code_and_a_preview
+    [["trading.lead-opening", opening_v2], ["trading.lead-close", close_v1],
+     ["trading.lead-loss-streak", streak_v1]].each do |kind, payload|
+      chunks = chunks_of(kind, payload.merge("trader_name" => "Sky Trader", "trader_avatar" => AVATAR))
+      assert_equal 1, chunks.size
+      assert_includes chunks.first.fetch("text"), "Sky Trader (…#{TRADER[-4..]})", kind
+      assert_equal AVATAR, chunks.first.fetch("preview_url"), kind
+      plain = chunks_of(kind, payload).first
+      refute plain.key?("preview_url"), "a card without a picture keeps the old chunk shape"
+    end
+  end
+
+  def test_a_name_without_a_picture_and_a_picture_without_a_name_are_both_fine
+    named = chunks_of("trading.lead-close", close_v1("trader_name" => "Sky")).first
+    assert_includes named.fetch("text"), "OKX · трейдер Sky (…#{TRADER[-4..]})"
+    refute named.key?("preview_url")
+    pictured = chunks_of("trading.lead-close", close_v1("trader_avatar" => AVATAR)).first
+    assert_includes pictured.fetch("text"), "OKX · трейдер …#{TRADER[-4..]}"
+    assert_equal AVATAR, pictured.fetch("preview_url")
+  end
+
+  def test_a_name_or_a_picture_the_card_cannot_trust_fails_closed
+    ["http://static.okx.com/a", "https://evil.example.com/a", "https://static.okx.com/a b",
+     "https://static.okx.com/../x?y", 7].each do |bad|
+      assert_invalid("trading.lead-close", close_v1("trader_avatar" => bad))
+    end
+    ["", "  ", "a\nb", "x" * 65, 7].each do |bad|
+      assert_invalid("trading.lead-loss-streak", streak_v1("trader_name" => bad))
+    end
+  end
+
   def render(kind, payload)
     request = {
       "schema_version" => "prism-porter.request.v1",

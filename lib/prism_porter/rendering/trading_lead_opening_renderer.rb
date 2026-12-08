@@ -25,15 +25,15 @@ module PrismPorter
       def render(envelope)
         payload = envelope.payload
         validate_contract(payload)
-        Domain::Presentation.new(text: lines(payload).join("\n"))
+        Domain::Presentation.new(text: lines(payload).join("\n"), preview_url: R.avatar(payload))
       end
 
       private
 
       def validate_contract(payload)
         valid = payload.is_a?(Hash) && payload["venue"] == "OKX" &&
-                ((payload["schema_version"] == SCHEMA && payload.keys.sort == KEYS) ||
-                 (payload["schema_version"] == SCHEMA_V2 && payload.keys.sort == KEYS_V2))
+                ((payload["schema_version"] == SCHEMA && R.base_keys(payload) == KEYS) ||
+                 (payload["schema_version"] == SCHEMA_V2 && R.base_keys(payload) == KEYS_V2))
         raise InvalidArtifact, "unsupported trading lead opening" unless valid
       end
 
@@ -51,7 +51,7 @@ module PrismPorter
       end
 
       def heading(payload)
-        [T::HEADLINE, "OKX · #{R.instrument(payload)} · #{R.side(payload)}", "Трейдер #{R.trader(payload)}"]
+        [T::HEADLINE, "OKX · #{R.instrument(payload)} · #{R.side(payload)}", "Трейдер #{R.trader_label(payload)}"]
       end
 
       def timing(payload)
