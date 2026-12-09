@@ -239,6 +239,39 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_includes text, "Вхід 0 → вихід 112"
   end
 
+  def close_v2(delivered = "104.0", **overrides)
+    delivery = delivered && { "mark_price" => delivered, "observed_at" => "2026-11-30T12:00:40.000000Z" }
+    close_v1("schema_version" => "trading-lab.lead-close.v2", "at_delivery" => delivery, **overrides)
+  end
+
+  def test_close_v2_shows_the_price_path_from_entry_through_delivery_to_exit
+    status, text, = render("trading.lead-close", close_v2)
+    assert_equal 0, status
+    assert_includes text, "Вхід 100 → при доставці 104 🔝 → вихід 112 🔝 · 📈\nЗміна ціни BTC: +12.00%"
+    assert_includes render("trading.lead-close", close_v2(nil))[1], "Вхід 100 → вихід 112 🔝 · 📈",
+                    "an owner never told of the opening sees entry to exit"
+  end
+
+  def test_close_v2_marks_each_step_for_the_trader_and_a_short_wins_on_a_fall
+    {
+      %w[long 99.5 98.0 -0.02] => "при доставці 99.5 ⬇️ → вихід 98 ⏬ · 📉",
+      %w[long 100.05 100.0 0] => "при доставці 100.05 ↕️ → вихід 100 ↕️\n",
+      %w[short 97.0 99.0 0.01] => "при доставці 97 🔝 → вихід 99 ⏬ · 📈"
+    }.each do |(side, delivered, price, result), path|
+      payload = close_v2(delivered, "side" => side, "close_price" => price,
+                                    "trader_return" => result, "trader_return_levered" => nil)
+      text = render("trading.lead-close", payload)[1]
+      assert_includes text, path
+    end
+  end
+
+  def test_close_v2_fails_closed
+    assert_invalid("trading.lead-close", close_v2("104.0").except("at_delivery"))
+    assert_invalid("trading.lead-close", close_v2("-1"))
+    assert_invalid("trading.lead-close", close_v2("104.0", "at_delivery" => { "mark_price" => "104.0" }))
+    assert_invalid("trading.lead-close", close_v1("at_delivery" => nil))
+  end
+
   def test_close_fails_closed
     assert_invalid("trading.lead-close", close_v1("follower_return" => nil))
     assert_invalid("trading.lead-close", close_v1("follower_unmeasured_reason" => "no_entry_quote"))

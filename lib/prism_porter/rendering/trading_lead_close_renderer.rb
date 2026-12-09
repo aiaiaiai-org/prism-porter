@@ -10,11 +10,15 @@ module PrismPorter
       R = TradingLeadReading
       T = TradingLeadText
       SCHEMA = "trading-lab.lead-close.v1".freeze
+      SCHEMA_V2 = "trading-lab.lead-close.v2".freeze
       KEYS = %w[
         schema_version venue trader_code instrument side stake close_price exchange_opened_at exchange_closed_at
         observed_at held_seconds trader_return trader_return_levered follower_return follower_unmeasured_reason
         trader_record
       ].sort.freeze
+      # v2 adds the price at which the opening reached this owner, or null when it never did.
+      KEYS_V2 = (KEYS + %w[at_delivery]).sort.freeze
+      DELIVERY_KEYS = %w[mark_price observed_at].freeze
       RETURNS = %w[trader_return trader_return_levered follower_return].freeze
       REASONS = {
         "no_entry_quote" => "немає свіжого котирування OKX на вході",
@@ -47,11 +51,21 @@ module PrismPorter
       end
 
       def validate_contract(payload)
-        raise InvalidArtifact, "unsupported trading lead close" unless R.contract?(payload, SCHEMA, KEYS)
+        valid = R.contract?(payload, SCHEMA, KEYS) || R.contract?(payload, SCHEMA_V2, KEYS_V2)
+        raise InvalidArtifact, "unsupported trading lead close" unless valid
 
         R.optional(payload["close_price"], R::POSITIVE)
         RETURNS.each { |key| R.optional(payload[key], R::SIGNED) }
         validate_follower(payload)
+        validate_delivery(payload["at_delivery"])
+      end
+
+      def validate_delivery(delivery)
+        return if delivery.nil?
+
+        R.exact_keys!(delivery, DELIVERY_KEYS, "delivery")
+        R.match(delivery["mark_price"], R::POSITIVE)
+        R.timestamp(delivery["observed_at"])
       end
 
       # A follower's result and the reason there is none exclude each other.
@@ -63,9 +77,14 @@ module PrismPorter
 
       # Entry to exit and what the trader made, on the price and on the margin.
       def results(payload, stake)
-        entry = stake["open_price"] ? T.plain(stake["open_price"]) : "—"
-        exit_price = payload["close_price"] ? T.plain(payload["close_price"]) : "—"
-        "Вхід #{entry} → вихід #{exit_price}\n#{price_change(payload, stake)}\n#{trader_text(payload, stake)}"
+        "#{path(payload, stake)}\n#{price_change(payload, stake)}\n#{trader_text(payload, stake)}"
+      end
+
+      # v1 names entry and exit; v2 the way the price went, through the moment this owner heard of it.
+      def path(payload, stake)
+        return TradingLeadPricePath.call(payload, stake) if payload["schema_version"] == SCHEMA_V2
+
+        "Вхід #{T.plain(stake['open_price'] || '—')} → вихід #{T.plain(payload['close_price'] || '—')}"
       end
 
       def price_change(payload, stake)
