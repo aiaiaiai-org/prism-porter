@@ -20,7 +20,8 @@ module PrismPorter
       RECORD_KEYS = %w[verdict trades_measured min_trades hit_rate hit_rate_lower_bound average_return].sort.freeze
       # What the lab may add to any card: the trader's name and the picture OKX shows for them. Both
       # are optional; a card without them reads as it always did.
-      EXTRA_KEYS = %w[trader_name trader_avatar].freeze
+      # Beside every card's own keys: the trader entity, and the name this owner gave the trader.
+      EXTRA_KEYS = %w[trader owner_label].freeze
       NAME = /\A[^[:cntrl:]]{1,64}\z/
       AVATAR = %r{\A(?<url>https://static\.okx\.com/[A-Za-z0-9/_.-]{1,200})\z}
       STAKE_KEYS = %w[leverage margin size open_price].sort.freeze
@@ -63,25 +64,19 @@ module PrismPorter
         (payload.keys - EXTRA_KEYS).sort
       end
 
-      # The trader as the card names them: "Name (…90FC)" when the lab gave a name, else the full code.
+      # The trader as the card names them: "Name (…90FC)" when a name is known, else the full code.
       def trader_label(payload)
         code = trader(payload)
-        name = payload["trader_name"]
-        return code if name.nil?
-
-        valid = name.is_a?(String) && NAME.match?(name) && !name.strip.empty?
-        invalid!("invalid trading lead trader name") unless valid
-        "#{name.strip} (…#{code[-4..]})"
+        name = trader_name(payload)
+        name ? "#{name} (…#{code[-4..]})" : code
       end
 
-      # The picture to show above the card, or nil. Only OKX's own image host is accepted.
-      def avatar(payload)
-        value = payload["trader_avatar"]
-        return nil if value.nil?
+      def trader_name(payload)
+        TradingLeadTrader.name(payload)
+      end
 
-        match = value.is_a?(String) && AVATAR.match(value)
-        invalid!("invalid trading lead trader picture") unless match
-        match[:url]
+      def avatar(payload)
+        TradingLeadTrader.avatar(payload)
       end
 
       def exact_keys!(value, keys, what)

@@ -59,10 +59,15 @@ class TradingLeadRenderersTest < Minitest::Test
     JSON.parse(output.string).fetch("chunks")
   end
 
+  def entity(name: "Sky Trader", avatar: AVATAR, **overrides)
+    { "id" => "7", "name" => name, "avatar" => avatar, "identities" => [{ "venue" => "okx", "code" => TRADER }] }
+      .merge(overrides.transform_keys(&:to_s))
+  end
+
   def test_a_name_and_a_picture_give_each_card_the_name_with_the_short_code_and_a_preview
     [["trading.lead-opening", opening_v2], ["trading.lead-close", close_v1],
      ["trading.lead-loss-streak", streak_v1]].each do |kind, payload|
-      chunks = chunks_of(kind, payload.merge("trader_name" => "Sky Trader", "trader_avatar" => AVATAR))
+      chunks = chunks_of(kind, payload.merge("trader" => entity))
       assert_equal 1, chunks.size
       assert_includes chunks.first.fetch("text"), "Sky Trader (…#{TRADER[-4..]})", kind
       assert_equal AVATAR, chunks.first.fetch("preview_url"), kind
@@ -72,10 +77,10 @@ class TradingLeadRenderersTest < Minitest::Test
   end
 
   def test_a_name_without_a_picture_and_a_picture_without_a_name_are_both_fine
-    named = chunks_of("trading.lead-close", close_v1("trader_name" => "Sky")).first
+    named = chunks_of("trading.lead-close", close_v1("trader" => entity(name: "Sky", avatar: nil))).first
     assert_includes named.fetch("text"), "OKX · трейдер Sky (…#{TRADER[-4..]})"
     refute named.key?("preview_url")
-    pictured = chunks_of("trading.lead-close", close_v1("trader_avatar" => AVATAR)).first
+    pictured = chunks_of("trading.lead-close", close_v1("trader" => entity(name: nil))).first
     assert_includes pictured.fetch("text"), "OKX · трейдер …#{TRADER[-4..]}"
     assert_equal AVATAR, pictured.fetch("preview_url")
   end
@@ -83,11 +88,25 @@ class TradingLeadRenderersTest < Minitest::Test
   def test_a_name_or_a_picture_the_card_cannot_trust_fails_closed
     ["http://static.okx.com/a", "https://evil.example.com/a", "https://static.okx.com/a b",
      "https://static.okx.com/../x?y", 7].each do |bad|
-      assert_invalid("trading.lead-close", close_v1("trader_avatar" => bad))
+      assert_invalid("trading.lead-close", close_v1("trader" => entity(avatar: bad)))
     end
     ["", "  ", "a\nb", "x" * 65, 7].each do |bad|
-      assert_invalid("trading.lead-loss-streak", streak_v1("trader_name" => bad))
+      assert_invalid("trading.lead-loss-streak", streak_v1("trader" => entity(name: bad)))
+      assert_invalid("trading.lead-loss-streak", streak_v1("owner_label" => bad))
     end
+    [entity(id: "0"), entity(id: 7), entity(identities: []),
+     entity(identities: [{ "venue" => "OKX", "code" => TRADER }]),
+     entity.merge("note" => "x"), entity.except("avatar"), "Sky"].each do |bad|
+      assert_invalid("trading.lead-close", close_v1("trader" => bad))
+    end
+    assert_invalid("trading.lead-close", close_v1("trader_name" => "Sky")) # the loose fields are gone
+  end
+
+  def test_the_owners_own_name_for_the_trader_comes_before_the_entitys
+    text = chunks_of("trading.lead-close", close_v1("trader" => entity, "owner_label" => "Мій")).first.fetch("text")
+    assert_includes text, "OKX · трейдер Мій (…#{TRADER[-4..]})"
+    text = chunks_of("trading.lead-close", close_v1("owner_label" => "Мій")).first.fetch("text")
+    assert_includes text, "OKX · трейдер Мій (…#{TRADER[-4..]})", "an owner's name needs no entity"
   end
 
   def render(kind, payload)

@@ -108,7 +108,7 @@ module PrismPorter
 
       # A name with the short code in brackets, or the short code alone when the lab gave no name.
       def who(payload)
-        return "…#{TradingLeadReading.trader(payload)[-4..]}" if payload["trader_name"].nil?
+        return "…#{TradingLeadReading.trader(payload)[-4..]}" if TradingLeadReading.trader_name(payload).nil?
 
         TradingLeadReading.trader_label(payload)
       end
