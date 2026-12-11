@@ -98,7 +98,7 @@ module PrismPorter
 
       # Who the trader is, shortened, that this is a paper observation, and the one-line disclaimer.
       def short_footer(payload)
-        "OKX · трейдер #{who(payload)} · паперове спостереження · не порада"
+        "OKX · трейдер #{who(payload)}"
       end
 
       def footer(payload)
