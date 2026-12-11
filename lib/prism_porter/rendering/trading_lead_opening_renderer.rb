@@ -46,7 +46,7 @@ module PrismPorter
       end
 
       def head(payload, stake)
-        margin = stake["margin"] ? " · ставка трейдера #{T.plain(stake['margin'])} USDT" : ""
+        margin = stake["margin"] ? "\nМаржа трейдера: #{T.plain(stake['margin'])} USDT" : ""
         "#{T.position_head(payload, stake)}#{margin}"
       end
 
@@ -91,7 +91,7 @@ module PrismPorter
       # that was, and how late the signal came.
       def entry_line(stake, quote, lag)
         entry = stake["open_price"] ? "Вхід #{T.plain(stake['open_price'])}" : "Вхід трейдера не показано"
-        late = "за #{T.duration(lag)}"
+        late = "сигнал через #{T.duration(lag)}"
         return "#{entry} · котирування на сигналі немає · #{late}" unless quote["entry_price"]
 
         "#{entry} → #{T.plain(quote['entry_price'])} на сигналі#{slippage(quote['entry_slippage_bps'])} · #{late}"
