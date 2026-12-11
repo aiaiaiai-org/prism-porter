@@ -41,13 +41,13 @@ module PrismPorter
         return [*heading(payload), *timing(payload)] unless payload["schema_version"] == SCHEMA_V2
 
         stake = R.stake(payload["stake"])
-        [head(payload, stake), entry_line(stake, quote(payload), lag(payload)),
+        [T.position_head(payload, stake), *margin(stake), entry_line(stake, quote(payload), lag(payload)),
          T.short_record(R.record(payload["trader_record"])), T.short_footer(payload)]
       end
 
-      def head(payload, stake)
-        margin = stake["margin"] ? " · ставка трейдера #{T.plain(stake['margin'])} USDT" : ""
-        "#{T.position_head(payload, stake)}#{margin}"
+      # The trader's own margin on a line of its own, or nothing when OKX hides it.
+      def margin(stake)
+        stake["margin"] ? ["Маржа трейдера: #{T.plain(stake['margin'])} USDT"] : []
       end
 
       def heading(payload)
@@ -91,7 +91,7 @@ module PrismPorter
       # that was, and how late the signal came.
       def entry_line(stake, quote, lag)
         entry = stake["open_price"] ? "Вхід #{T.plain(stake['open_price'])}" : "Вхід трейдера не показано"
-        late = "за #{T.duration(lag)}"
+        late = "сигнал через #{T.duration(lag)}"
         return "#{entry} · котирування на сигналі немає · #{late}" unless quote["entry_price"]
 
         "#{entry} → #{T.plain(quote['entry_price'])} на сигналі#{slippage(quote['entry_slippage_bps'])} · #{late}"

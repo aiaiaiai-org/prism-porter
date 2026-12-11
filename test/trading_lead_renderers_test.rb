@@ -135,14 +135,16 @@ class TradingLeadRenderersTest < Minitest::Test
     status, text, = render("trading.lead-opening", opening_v2)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      🟢 LONG BTC · 10× · ставка трейдера 20 USDT
-      Вхід 100 → 102 на сигналі · на 2% гірше · за 10 с
+      🟢 LONG BTC · 10×
+      Маржа трейдера: 20 USDT
+      Вхід 100 → 102 на сигналі · на 2% гірше · сигнал через 10 с
       Прибуткові симуляції: 74% · 34 угоди · +0.80%/угоду
-      OKX · трейдер …#{TRADER[-4..]} · паперове спостереження · не порада
+      OKX · трейдер …#{TRADER[-4..]} · паперове спостереження
     TEXT
-    assert_operator text.lines.size, :<=, 4
-    assert_includes text, "ставка трейдера", "the stake is the trader's, not a suggestion"
+    assert_operator text.lines.size, :<=, 5
+    assert_includes text, "Маржа трейдера", "the stake is the trader's, not a suggestion"
     assert_includes text, "паперове спостереження", "the card stays a paper observation"
+    refute_includes text, "не порада"
   end
 
   def test_opening_v2_says_so_when_the_quote_is_not_there_and_keeps_hidden_stake_parts_out
@@ -153,7 +155,7 @@ class TradingLeadRenderersTest < Minitest::Test
                   opening_v2("quote" => quote, "stake" => stake,
                              "trader_record" => RECORD.merge("verdict" => "insufficient_data")))[1]
     assert_includes text, "🟢 LONG BTC · 5×\n"
-    assert_includes text, "Вхід трейдера не показано · котирування на сигналі немає · за 10 с"
+    assert_includes text, "Вхід трейдера не показано · котирування на сигналі немає · сигнал через 10 с"
     assert_includes text, "⏳ 34/20 угод · мало даних"
     hidden = opening_v2("stake" => { "leverage" => nil, "margin" => nil, "size" => nil, "open_price" => nil })
     assert_equal "🟢 LONG BTC", render("trading.lead-opening", hidden)[1].lines.first.chomp
