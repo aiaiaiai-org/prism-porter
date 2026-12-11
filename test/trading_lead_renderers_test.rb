@@ -139,10 +139,11 @@ class TradingLeadRenderersTest < Minitest::Test
       Маржа трейдера: 20 USDT
       Вхід 100 → 102 на сигналі · на 2% гірше · сигнал через 10 с
       Прибуткові симуляції: 74% · 34 угоди · +0.80%/угоду
-      OKX · трейдер …#{TRADER[-4..]}
+      OKX · трейдер …#{TRADER[-4..]} · паперове спостереження
     TEXT
     assert_operator text.lines.size, :<=, 5
     assert_includes text, "Маржа трейдера", "the stake is the trader's, not a suggestion"
+    assert_includes text, "паперове спостереження", "the card stays a paper observation"
     refute_includes text, "не порада"
   end
 
