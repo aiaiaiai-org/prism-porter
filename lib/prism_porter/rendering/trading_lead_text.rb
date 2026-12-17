@@ -96,10 +96,9 @@ module PrismPorter
         "Прибуткові симуляції: #{rate}%"
       end
 
-      # Who the trader is, shortened, and that this is a paper observation. The full disclaimer stays in
-      # the long cards; a compact card has no headline, so this marker is its only one.
+      # Who the trader is, shortened. A compact card carries no static marker or disclaimer.
       def short_footer(payload)
-        "OKX · трейдер #{who(payload)} · паперове спостереження"
+        "OKX · трейдер #{who(payload)}"
       end
 
       def footer(payload)
