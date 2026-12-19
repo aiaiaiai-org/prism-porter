@@ -16,7 +16,7 @@ class TradingTraderTradesTest < Minitest::Test
       "close_price" => "802.23", "exchange_opened_at" => "2026-12-17T23:37:00.000Z", "exchange_closed_at" => closed,
       "held_seconds" => nil, "trader_return" => "0.011359", "trader_return_levered" => "0.22718",
       "follower_return" => "0.019", "follower_unmeasured_reason" => nil
-    }.merge(overrides)
+    }.merge(overrides.transform_keys(&:to_s))
   end
 
   def unmeasured_short
