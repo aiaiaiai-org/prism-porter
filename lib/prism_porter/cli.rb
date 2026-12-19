@@ -16,6 +16,7 @@ module PrismPorter
       "trading.lead-opening" => Rendering::TradingLeadOpeningRenderer.new,
       "trading.lead-close" => Rendering::TradingLeadCloseRenderer.new,
       "trading.lead-loss-streak" => Rendering::TradingLeadLossStreakRenderer.new,
+      "trading.trader-trades" => Rendering::TradingTraderTradesRenderer.new,
       "trading.weekly-digest" => Rendering::TradingWeeklyDigestRenderer.new
     }.freeze
 
