@@ -49,9 +49,10 @@ module PrismPorter
         closed = summary["trades_closed"]
         hit = summary["hit_rate"]
         ["#{closed} #{T.plural(closed, 'угода', 'угоди', 'угод')}",
+         "оцінено #{summary['trades_measured']}/#{closed}",
          hit && "прибуткові симуляції #{T.percent(hit, digits: 0, signed: false)}%",
          per_trade("підписник", summary["average_return"]),
-         per_trade("трейдер", summary["trader_average_return"])].compact.join(" · ")
+         per_trade("трейдер (зіставні)", summary["trader_average_return"])].compact.join(" · ")
       end
 
       def per_trade(who, value)
@@ -71,7 +72,7 @@ module PrismPorter
 
         result = "#{T.percent(trade['trader_return'])}%"
         levered = trade["trader_return_levered"]
-        levered ? "#{result} (на маржу #{T.percent(levered)}%)" : result
+        levered ? "#{result} (≈ #{T.percent(levered)}% на маржу до комісій)" : result
       end
 
       def follower_result(trade)

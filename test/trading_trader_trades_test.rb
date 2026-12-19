@@ -58,10 +58,10 @@ class TradingTraderTradesTest < Minitest::Test
   def test_a_page_lists_trades_newest_first_under_the_summary_of_the_filter
     assert_equal <<~TEXT.chomp, render(page)
       📋 Угоди · трейдер …6682 · MU · LONG · 30 днів
-      25 угод · прибуткові симуляції 76% · підписник +2.56%/угоду · трейдер +1.10%/угоду
+      25 угод · оцінено 25/25 · прибуткові симуляції 76% · підписник +2.56%/угоду · трейдер (зіставні) +1.10%/угоду
 
-      18.12 20:23 · 🟢 LONG MU · 20× · 793.22 → 802.23 · +1.14% (на маржу +22.72%) · підписник +1.90%
-      16.12 09:05 · 🔴 SHORT MU · 20× · 793.22 → 802.23 · -0.40% (на маржу -8.00%) · підписник не оцінено
+      18.12 20:23 · 🟢 LONG MU · 20× · 793.22 → 802.23 · +1.14% (≈ +22.72% на маржу до комісій) · підписник +1.90%
+      16.12 09:05 · 🔴 SHORT MU · 20× · 793.22 → 802.23 · -0.40% (≈ -8.00% на маржу до комісій) · підписник не оцінено
 
       Далі старіші угоди.
     TEXT
@@ -69,7 +69,7 @@ class TradingTraderTradesTest < Minitest::Test
 
   def test_an_empty_page_says_so_and_a_last_page_does_not_promise_more
     text = render(page("filter" => NO_FILTER, "trades" => [], "next_before" => nil, "summary" => EMPTY_SUMMARY))
-    assert_equal "📋 Угоди · трейдер …6682\n0 угод\n\nУгод за цим фільтром немає.", text
+    assert_equal "📋 Угоди · трейдер …6682\n0 угод · оцінено 0/0\n\nУгод за цим фільтром немає.", text
   end
 
   def test_porter_refuses_a_page_it_would_have_to_reorder_rather_than_sort_it
