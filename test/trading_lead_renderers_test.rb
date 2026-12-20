@@ -244,7 +244,10 @@ class TradingLeadRenderersTest < Minitest::Test
                                                    "trader_return" => result, "trader_return_levered" => nil))[1]
       assert_includes text, "Зміна ціни BTC: #{movement}"
       assert_includes text, "Результат позиції: #{position} без плеча"
-      outcome = Rational(result).positive? ? "✅" : (Rational(result).negative? ? "❌" : nil)
+      outcome = case Rational(result) <=> 0
+                when 1 then "✅"
+                when -1 then "❌"
+                end
       if outcome
         assert_includes text.lines.first, outcome
       else
