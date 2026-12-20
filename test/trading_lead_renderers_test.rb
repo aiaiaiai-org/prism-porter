@@ -197,11 +197,12 @@ class TradingLeadRenderersTest < Minitest::Test
     status, text, = render("trading.lead-close", close_v1)
     assert_equal 0, status
     assert_equal <<~TEXT.chomp, text
-      ⏹ LONG BTC · 10× · трейдер закрив
+      🔀 LONG BTC · 10× · трейдер закрив · ✅
       Вхід 100 → вихід 112
       Зміна ціни BTC: +12.00%
       Результат позиції: +12.00% без плеча
       Результат на маржу: ≈ +120.00% до комісій
+      Комісії трейдера: даних немає
       Симуляція підписника: +17.55% без плеча після комісій
       Утримання 1 хв 5 с · закрито 2026-11-30 12:01 UTC
       Прибуткові симуляції: 74% · 34 угоди · +0.80%/угоду
@@ -221,6 +222,8 @@ class TradingLeadRenderersTest < Minitest::Test
     text = render("trading.lead-close", unmeasured)[1]
     assert_includes text, "Підписник: не оцінено · позиція вже була відкрита, коли Trading Lab почав стежити"
     assert_includes text, "Результат позиції: -5.00% без плеча\nРезультат на маржу: ≈ -50.00% до комісій"
+    assert_includes text.lines.first, "🔀 LONG BTC · 10× · трейдер закрив · ❌"
+    assert_includes text, "Комісії трейдера: даних немає"
     assert_includes text, "Закрито 2026-11-30 12:01:25 UTC"
     refute_includes text, "Утримання"
   end
@@ -241,6 +244,12 @@ class TradingLeadRenderersTest < Minitest::Test
                                                    "trader_return" => result, "trader_return_levered" => nil))[1]
       assert_includes text, "Зміна ціни BTC: #{movement}"
       assert_includes text, "Результат позиції: #{position} без плеча"
+      outcome = Rational(result).positive? ? "✅" : (Rational(result).negative? ? "❌" : nil)
+      if outcome
+        assert_includes text.lines.first, outcome
+      else
+        refute_match(/[✅❌]/, text.lines.first)
+      end
       refute_includes text, "Результат на маржу:"
     end
   end
@@ -250,6 +259,7 @@ class TradingLeadRenderersTest < Minitest::Test
                                                  "trader_return_levered" => nil))[1]
     assert_includes text, "Зміна ціни BTC: не обчислено"
     assert_includes text, "Результат позиції: не обчислено"
+    refute_match(/[✅❌]/, text.lines.first)
   end
 
   def test_a_zero_entry_price_is_not_a_price_change
@@ -268,16 +278,16 @@ class TradingLeadRenderersTest < Minitest::Test
   def test_close_v2_shows_the_price_path_from_entry_through_delivery_to_exit
     status, text, = render("trading.lead-close", close_v2)
     assert_equal 0, status
-    assert_includes text, "Вхід 100 → при доставці 104 🔝 → вихід 112 🔝 · 📈\nЗміна ціни BTC: +12.00%"
-    assert_includes render("trading.lead-close", close_v2(nil))[1], "Вхід 100 → вихід 112 🔝 · 📈",
+    assert_includes text, "Вхід 100 → при доставці 104 🔝 → вихід 112 🔝\nЗміна ціни BTC: +12.00%"
+    assert_includes render("trading.lead-close", close_v2(nil))[1], "Вхід 100 → вихід 112 🔝",
                     "an owner never told of the opening sees entry to exit"
   end
 
   def test_close_v2_marks_each_step_for_the_trader_and_a_short_wins_on_a_fall
     {
-      %w[long 99.5 98.0 -0.02] => "при доставці 99.5 ⬇️ → вихід 98 ⏬ · 📉",
+      %w[long 99.5 98.0 -0.02] => "при доставці 99.5 ⬇️ → вихід 98 ⏬",
       %w[long 100.05 100.0 0] => "при доставці 100.05 ↕️ → вихід 100 ↕️\n",
-      %w[short 97.0 99.0 0.01] => "при доставці 97 🔝 → вихід 99 ⏬ · 📈"
+      %w[short 97.0 99.0 0.01] => "при доставці 97 🔝 → вихід 99 ⏬"
     }.each do |(side, delivered, price, result), path|
       payload = close_v2(delivered, "side" => side, "close_price" => price,
                                     "trader_return" => result, "trader_return_levered" => nil)
