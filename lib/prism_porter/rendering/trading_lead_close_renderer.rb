@@ -40,7 +40,9 @@ module PrismPorter
       private
 
       def lines(payload, stake, closed)
-        ["#{T.position_head(payload, stake, mark: '⏹')} · трейдер закрив", results(payload, stake),
+        head = "#{T.position_head(payload, stake, mark: '🔀')} · трейдер закрив"
+        head += TradingLeadPricePath.outcome(payload["trader_return"])
+        [head, results(payload, stake), "Комісії трейдера: даних немає",
          follower_line(payload), timing(payload, closed),
          T.short_record(R.record(payload["trader_record"])), footer(payload)]
       end
