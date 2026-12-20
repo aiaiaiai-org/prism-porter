@@ -6,7 +6,7 @@ module PrismPorter
     # The way the price of a closed lead position went: the trader's entry, the price when this owner
     # heard of the opening, the trader's exit. Each step is marked by how it moved for the trader (a
     # fall is good for a short): 🔝 for, ⬇️ against, ⏬ 1% or more against, ↕️ within 0.1%; the close
-    # by whether the trader made (📈) or lost (📉) money. Nothing is marked where a price is unknown.
+    # is marked separately by the close renderer (✅ / ❌). Nothing is marked where a price is unknown.
     module TradingLeadPricePath
       T = TradingLeadText
       STILL = Rational(1, 1000)
@@ -21,7 +21,7 @@ module PrismPorter
         steps = ["Вхід #{price(entry)}"]
         steps << "при доставці #{price(delivered)}#{move(entry, delivered, short)}" if delivered
         steps << "вихід #{price(payload['close_price'])}#{move(delivered || entry, payload['close_price'], short)}"
-        "#{steps.join(' → ')}#{outcome(payload['trader_return'])}"
+        steps.join(" → ")
       end
 
       def price(value)
@@ -47,7 +47,7 @@ module PrismPorter
       def outcome(result)
         return "" if result.nil? || Rational(result).zero?
 
-        Rational(result).positive? ? " · 📈" : " · 📉"
+        Rational(result).positive? ? " · ✅" : " · ❌"
       end
     end
   end
