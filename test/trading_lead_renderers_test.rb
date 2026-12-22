@@ -102,6 +102,38 @@ class TradingLeadRenderersTest < Minitest::Test
     assert_invalid("trading.lead-close", close_v1("trader_name" => "Sky")) # the loose fields are gone
   end
 
+  POST = "trading.lead-close-post".freeze
+
+  def test_a_close_becomes_one_public_post_that_says_it_is_a_simulation
+    chunks = chunks_of(POST, close_v1("trader" => entity, "owner_label" => "Мій"))
+    assert_equal 1, chunks.size
+    refute chunks.first.key?("preview_url")
+    assert_equal <<~TEXT.chomp, chunks.first.fetch("text")
+      LONG BTC · ✅
+      +17.55% · симуляція підписника, без плеча, після комісій
+      Ціна трейдера: 100 → 112
+      Утримання 1 хв 5 с · закрито 2026-11-30 12:01 UTC
+
+      Trading Lab · паперове спостереження за угодою лід-трейдера OKX, не реальна угода автора.
+      Один вибраний кейс: не статистика, не обіцянка доходу й не порада.
+    TEXT
+  end
+
+  def test_the_longest_post_fits_a_threads_post
+    long = "9" * 15 + "." + "9" * 12
+    payload = close_v1("instrument" => "#{'A' * 20}-#{'B' * 10}-SWAP", "stake" => STAKE.merge("open_price" => long),
+                       "close_price" => long, "follower_return" => "999999999.999999999999",
+                       "exchange_opened_at" => "2016-11-30T12:00:20.000Z", "held_seconds" => "315532865")
+    assert_operator chunks_of(POST, payload).first.fetch("text").length, :<=, 500
+  end
+
+  def test_a_post_without_a_measured_result_or_with_a_malformed_extra_is_refused
+    assert_invalid(POST, close_v1("follower_return" => nil, "follower_unmeasured_reason" => "no_exit_quote"))
+    assert_invalid(POST, close_v1("trader_code" => "x"))
+    assert_invalid(POST, close_v1("owner_label" => "a\nb"))
+    assert_invalid(POST, close_v1("trader" => entity(avatar: "https://evil.example.com/a")))
+  end
+
   def test_the_owners_own_name_for_the_trader_comes_before_the_entitys
     text = chunks_of("trading.lead-close", close_v1("trader" => entity, "owner_label" => "Мій")).first.fetch("text")
     assert_includes text, "OKX · трейдер Мій (…#{TRADER[-4..]})"
