@@ -120,7 +120,7 @@ class TradingLeadRenderersTest < Minitest::Test
   end
 
   def test_the_longest_post_fits_a_threads_post
-    long = "9" * 15 + "." + "9" * 12
+    long = "#{'9' * 15}.#{'9' * 12}"
     payload = close_v1("instrument" => "#{'A' * 20}-#{'B' * 10}-SWAP", "stake" => STAKE.merge("open_price" => long),
                        "close_price" => long, "follower_return" => "999999999.999999999999",
                        "exchange_opened_at" => "2016-11-30T12:00:20.000Z", "held_seconds" => "315532865")
