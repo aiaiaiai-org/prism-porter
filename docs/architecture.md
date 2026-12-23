@@ -1,6 +1,6 @@
 # Prism Porter architecture
 
-Prism Porter is the transport-neutral egress capability in the Prism ecosystem. It converts a Hub-selected artifact plus route policy into a deterministic presentation and a context-bound delivery intent. It is not the Prism orchestrator, not a transport client, not a mail source, and not an AI runtime.
+Prism Porter is the transport-neutral presentation capability in the Prism ecosystem. In the target topology it returns its result to Prism Hub, and Prism Publish is the only outbound publication transport. It converts a Hub-selected artifact plus route policy into a deterministic presentation and a context-bound delivery intent. It is not the Prism orchestrator, not a transport client, not a mail source, and not an AI runtime.
 
 The dependency direction is:
 
@@ -20,7 +20,7 @@ Prism Hub
     DeliveryIntent
           │
           ▼
- transport adapter owned elsewhere
+ back to Prism Hub; the transport adapter is owned elsewhere
 ```
 
 ## Ownership
