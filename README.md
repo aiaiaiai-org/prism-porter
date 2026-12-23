@@ -10,7 +10,7 @@ The [canonical Prism ecosystem contract](https://github.com/aiaiaiai-org/prism/b
 
 - Hub supplies a versioned artifact, explicit route/render policy and context. Porter validates the artifact and renders its factual fields deterministically; it never invents an observation, result, or authorization.
 - Porter returns the presentation, ordered chunks and/or `DeliveryIntent` to Hub, not directly to a bot, client, Signal, Publish, or a provider.
-- Hub orchestrates any subsequent processing and authorizes publishing against AIS. Only Publish receives the authorized publication request and operation-scoped credential material. Porter must not receive those credentials, own delivery receipts, or execute external publication.
+- Hub orchestrates subsequent processing, rechecks signed AIS grants locally and obtains any authorized provider access token from AIS for the reserved operation. Hub and Publish alone handle the token in transient trusted memory; only Publish executes the provider request, including bot channel replies. Porter must not receive those credentials, own delivery receipts, or execute external publication.
 
 The existing deterministic rendering and routing APIs remain supported; Telegram delivery by the legacy bot adapter is transitional. In the target topology Publish handles outbound provider execution for Threads and, after a separate migration, Telegram. The existing isolated, ephemeral identity challenge renderer remains a specialized current API, not a new Prism operational path. These roles do not assert that the target integrations are already deployed.
 
